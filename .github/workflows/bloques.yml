@@ -1,0 +1,49 @@
+# Codes SUSPENDUS : toutes les 10 minutes, le robot lit bloques.txt du depot public acis2025/acis-bloques
+# (ecrit par le bouton « Bloquer » des generateurs), le signe avec MAJ_CLE et le publie dans la release « appli ».
+# Les programmes clients ne croient que cette liste signee.
+name: Codes bloques
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bloques
+  cancel-in-progress: false
+
+jobs:
+  bloques:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MAJ_CLE: ${{ secrets.MAJ_CLE }}
+    steps:
+      - name: Cle absente -> rien a publier
+        if: ${{ env.MAJ_CLE == '' }}
+        run: echo "Secret MAJ_CLE pas encore enregistre sur GitHub, publication sautee."
+      - uses: actions/checkout@v4
+        if: ${{ env.MAJ_CLE != '' }}
+      - uses: actions/setup-python@v5
+        if: ${{ env.MAJ_CLE != '' }}
+        with:
+          python-version: "3.12"
+      - name: Lire, nettoyer et signer la liste
+        id: liste
+        if: ${{ env.MAJ_CLE != '' }}
+        run: |
+          set +e
+          python publier_bloques.py sortie
+          code=$?
+          set -e
+          if [ "$code" = "0" ]; then echo "change=oui" >> "$GITHUB_OUTPUT"; elif [ "$code" != "3" ]; then exit "$code"; fi
+      - name: Publier (signature en dernier)
+        if: ${{ steps.liste.outputs.change == 'oui' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload appli sortie/bloques.txt --clobber
+          gh release upload appli sortie/bloques.sig --clobber
