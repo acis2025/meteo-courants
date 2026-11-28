@@ -5,7 +5,7 @@ name: Appli (mise a jour en ligne)
 on:
   push:
     branches: [main]
-    paths: ["appli/**", "publier_appli.py", "bloques.txt"]
+    paths: ["appli/**", "publier_appli.py"]
   workflow_dispatch:
 
 permissions:
@@ -42,4 +42,3 @@ jobs:
           gh release view appli >/dev/null 2>&1 || gh release create appli --title "Programme (mises a jour en ligne)" --notes "Code du programme PC et telephone, signe. Pris automatiquement par les clients."
           gh release upload appli maj.zip maj.sig --clobber
           gh release upload appli maj.json --clobber
-          gh release upload appli bloques.txt bloques.sig --clobber

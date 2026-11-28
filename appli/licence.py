@@ -277,8 +277,8 @@ def decoder(cle: str, cle_publique_b64: str = "") -> dict:
 
 
 # --------------------------------------------------------------------------- codes bloqués
-# A.C.I.S peut suspendre un code : bloques.txt (dépôt meteo-courants) est signé par le robot (clé des mises à
-# jour) et publié dans la release « appli ». Le programme le télécharge à chaque lancement et garde la dernière
+# A.C.I.S peut suspendre un code (bouton « Bloquer » des générateurs -> dépôt public acis-bloques) : le robot de
+# meteo-courants signe la liste (clé des mises à jour) et la publie dans la release « appli ». Le programme le télécharge à chaque lancement et garde la dernière
 # liste valable (un client bloqué le reste hors ligne). Le fichier ne contient que des EMPREINTES : aucun code
 # ni nom de client n'est public. Une liste mal signée est ignorée (jamais de blocage par erreur ou par un tiers).
 BLOQUE = "Abonnement suspendu : contactez A.C.I.S Marine"
