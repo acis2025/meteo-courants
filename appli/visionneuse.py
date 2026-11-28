@@ -1212,8 +1212,9 @@ class Visionneuse:
         self.win.title(f"ACIS MétéoNav — {nom} — Météo Marine Tunisie")
 
     def charger(self, chemin: str):
-        """Nouveau fichier météo (après un téléchargement) : la carte se met à jour sans se fermer."""
-        d = Donnees(chemin)
+        """Nouveau fichier météo (après un téléchargement) : la carte se met à jour sans se fermer.
+        chemin None : carte vidée (abonnement suspendu)."""
+        d = Donnees(chemin) if chemin else DonneesVides()
         self.d = d
         self._img = self._img_cle = None
         self._lune_cache = {}
@@ -2262,9 +2263,14 @@ class Visionneuse:
 
     def _entete(self, couche):
         if self.d.vide:
-            self.lbl_date.config(text="Pas encore de météo")
-            self.lbl_info.config(text="Pas encore de météo — cliquez sur « Télécharger »" if self.hote
-                                 else "Aucun fichier météo", fg="#ffd166")
+            try:
+                suspendu = bool(self.hote) and self.hote["abonnement"]()[0] == "Abonnement suspendu"
+            except Exception:
+                suspendu = False
+            self.lbl_date.config(text="Abonnement suspendu" if suspendu else "Pas encore de météo")
+            self.lbl_info.config(text="Abonnement suspendu — contactez A.C.I.S Marine" if suspendu else
+                                 "Pas encore de météo — cliquez sur « Télécharger »" if self.hote
+                                 else "Aucun fichier météo", fg="#ff8a80" if suspendu else "#ffd166")
             return
         t = self.d.date(self.k) + TUNISIE
         self.lbl_date.config(text=f"{JOURS[t.weekday()]} {t:%d/%m %H}h (Tunisie)")

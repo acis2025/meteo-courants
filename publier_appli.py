@@ -22,6 +22,7 @@ import ed25519
 ICI = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ICI, "appli")
 DOMAINE = b"MeteoMarineTN-maj\x00"
+DOMAINE_BLOQUES = b"MeteoMarineTN-bloques\x00"       # même clé, autre usage : une signature ne sert pas à l'autre
 NOMS = {"serveur.py": "meteomarinetn.serveur"}          # modules qui sont dans un paquet
 INTERDITS = {"maj_en_ligne", "cle_maj_publique", "cle_publique", "ed25519", "version_appli"}
 RESSOURCES = (".html", ".js", ".css", ".json", ".txt")
@@ -76,6 +77,12 @@ def main(sortie: str = ".") -> None:
             sys.exit("MAJ_CLE ne correspond pas à cle_maj_publique.txt : les clients refuseraient le paquet")
     sig = ed25519.signer(graine, DOMAINE + zb).hex()
     assert ed25519.verifier(ed25519.cle_publique(graine), DOMAINE + zb, bytes.fromhex(sig))
+    # codes suspendus par A.C.I.S (empreintes seulement) : liste signée, lue par les programmes à chaque lancement
+    fb = os.path.join(ICI, "bloques.txt")
+    bloques = open(fb, "rb").read() if os.path.exists(fb) else b""
+    open(os.path.join(sortie, "bloques.txt"), "wb").write(bloques)
+    open(os.path.join(sortie, "bloques.sig"), "w", encoding="ascii").write(
+        ed25519.signer(graine, DOMAINE_BLOQUES + bloques).hex())
     open(os.path.join(sortie, "maj.zip"), "wb").write(zb)
     open(os.path.join(sortie, "maj.sig"), "w", encoding="ascii").write(sig)
     json.dump({"version": man["version"], "base_min": man["base_min"], "taille": len(zb),

@@ -248,7 +248,8 @@ def desceller(texte: str, machine: str = "") -> dict:
         raise LicenceInvalide("Licence d'un autre ordinateur : saisissez votre code d'activation")
     d = _j.loads(bytes(a ^ b for a, b in zip(chiffre, _flux(k, len(chiffre)))).decode())
     info = lire_code_pre(d["code"])
-    return {"nom": d["nom"], "machine": machine, "fin": info["fin"], "numero": info["numero"]}
+    return {"nom": d["nom"], "machine": machine, "fin": info["fin"], "numero": info["numero"],
+            "code": info["code"]}
 
 
 def decoder(cle: str, cle_publique_b64: str = "") -> dict:
@@ -256,7 +257,9 @@ def decoder(cle: str, cle_publique_b64: str = "") -> dict:
         return desceller(cle)
     if cle.startswith("MMTC1|"):          # code court enregistré : MMTC1|nom|code
         _, nom, code = cle.split("|", 2)
-        return lire_code(code, identifiant_machine(), nom)
+        info = lire_code(code, identifiant_machine(), nom)
+        info.setdefault("code", code)
+        return info
     cle = "".join(cle.split())
     pub = cle_publique_b64 or CLE_PUBLIQUE_B64
     if not pub:
@@ -271,6 +274,91 @@ def decoder(cle: str, cle_publique_b64: str = "") -> dict:
     if not signee:
         raise LicenceInvalide("Clé de licence falsifiée ou erronée")
     return info
+
+
+# --------------------------------------------------------------------------- codes bloqués
+# A.C.I.S peut suspendre un code : bloques.txt (dépôt meteo-courants) est signé par le robot (clé des mises à
+# jour) et publié dans la release « appli ». Le programme le télécharge à chaque lancement et garde la dernière
+# liste valable (un client bloqué le reste hors ligne). Le fichier ne contient que des EMPREINTES : aucun code
+# ni nom de client n'est public. Une liste mal signée est ignorée (jamais de blocage par erreur ou par un tiers).
+BLOQUE = "Abonnement suspendu : contactez A.C.I.S Marine"
+DOMAINE_BLOQUES = b"MeteoMarineTN-bloques\x00"
+
+
+def empreinte(code: str) -> str:
+    """Empreinte publique d'un code d'activation (10 caractères, tirets et confusions O/0, I/1 ignorés)."""
+    t = (code or "").upper().replace("O", "0").replace("I", "1").replace("L", "1")
+    t = "".join(ch for ch in t if ch in ALPHABET)
+    return hashlib.sha256(b"ACIS-bloque|" + t.encode()).hexdigest()[:24] if len(t) == 10 else ""
+
+
+def _bloques_chemins() -> tuple:
+    return os.path.join(dossier_app(), "bloques.txt"), os.path.join(dossier_app(), "bloques.sig")
+
+
+def lire_bloques(texte: bytes, sig_hex: str) -> set:
+    """Empreintes d'une liste SIGNÉE (ValueError si la signature est fausse)."""
+    from maj_en_ligne import _cle
+    cle = _cle()
+    if cle is None:
+        raise ValueError("clé des mises à jour absente")
+    if not ed25519.verifier(cle, DOMAINE_BLOQUES + texte, bytes.fromhex(sig_hex.strip())):
+        raise ValueError("liste des codes bloqués : signature invalide")
+    return {l.split("#")[0].strip().lower() for l in texte.decode("utf-8", "replace").splitlines()} - {""}
+
+
+def codes_bloques() -> set:
+    """Dernière liste valable enregistrée sur cet appareil (vide si aucune)."""
+    ft, fs = _bloques_chemins()
+    try:
+        with open(ft, "rb") as f:
+            texte = f.read()
+        with open(fs, encoding="ascii") as f:
+            return lire_bloques(texte, f.read())
+    except Exception:                          # noqa: BLE001
+        return set()
+
+
+def est_bloque(code: str) -> bool:
+    """Bloqué par la liste, ou déjà vu bloqué sur ce PC (effacer ou abîmer la liste ne débloque pas :
+    seule une nouvelle liste signée sans ce code, ou un nouveau code, le débloque)."""
+    e = empreinte(code)
+    if not e:
+        return False
+    etat = _lire_etat()
+    if e in codes_bloques():
+        if e not in etat.get("bloques", []):
+            etat["bloques"] = etat.get("bloques", []) + [e]
+            try:
+                _ecrire_etat(etat)
+            except OSError:
+                pass
+        return True
+    return e in etat.get("bloques", [])
+
+
+def maj_bloques(log=None) -> bool:
+    """Télécharge la liste en ligne ; enregistrée seulement si bien signée. Vrai si la liste est à jour."""
+    try:
+        import maj_en_ligne
+        texte = maj_en_ligne._lire(maj_en_ligne.URL + "bloques.txt", 20)
+        sig = maj_en_ligne._lire(maj_en_ligne.URL + "bloques.sig", 20).decode("ascii")
+        liste = lire_bloques(texte, sig)
+        etat = _lire_etat()
+        if etat.get("bloques"):                 # codes retirés de la liste par A.C.I.S : débloqués ici aussi
+            etat["bloques"] = [b for b in etat["bloques"] if b in liste]
+            _ecrire_etat(etat)
+        ft, fs = _bloques_chemins()
+        for chemin, contenu in ((ft, texte), (fs, sig.encode("ascii"))):
+            with open(chemin + ".part", "wb") as f:
+                f.write(contenu)
+        os.replace(ft + ".part", ft)
+        os.replace(fs + ".part", fs)
+        return True
+    except Exception as e:                     # noqa: BLE001  (hors ligne, liste pas encore publiée…)
+        if log and "404" not in str(e):
+            log(f"Liste des codes bloqués : pas de vérification possible ({e})")
+        return False
 
 
 def _etat_path() -> str:
@@ -305,6 +393,8 @@ def verifier(cle: str, heure_internet: Optional[dt.datetime] = None,
     juste le fait bien expirer même sans Internet.
     """
     info = decoder(cle, cle_publique_b64)
+    if est_bloque(info.get("code", "")):
+        raise LicenceInvalide(BLOQUE)
     machine = machine or identifiant_machine()
     if info.get("machine") not in ("*", machine):
         raise LicenceInvalide(f"Cette licence est liée à un autre ordinateur "

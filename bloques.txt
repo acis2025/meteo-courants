@@ -1,0 +1,4 @@
+# Codes d'activation SUSPENDUS par A.C.I.S (programme PC). Une empreinte par ligne, rien d'autre de lisible :
+# ni code, ni nom, ni téléphone (ce dépôt est public). Empreinte = licence.empreinte("XXXXX-XXXXX").
+# Bloquer : ajouter la ligne. Débloquer : la retirer. Le robot signe et publie la liste ; les programmes la lisent
+# à chaque lancement. Un nouveau code (renouvellement, prolongation d'essai) n'est pas bloqué.

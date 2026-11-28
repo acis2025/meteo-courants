@@ -239,6 +239,14 @@ def executer(c: dict, tel: gd.Telechargeur) -> list[str]:
     return produits
 
 
+def nom_enregistre() -> str:
+    """Nom du client de la licence de ce PC, même expirée ou suspendue ("" si aucune)."""
+    try:
+        return licence.decoder(licence.cle_enregistree()).get("nom", "") if licence.cle_enregistree() else ""
+    except Exception:                          # noqa: BLE001
+        return ""
+
+
 def controle_licence(heure_internet=None) -> dict:
     cle = licence.cle_enregistree()
     if not cle:
@@ -255,6 +263,7 @@ def mode_auto() -> int:
         journal.write(m + "\n"); journal.flush()
     try:
         h = heure.heure_internet()
+        licence.maj_bloques(log)                     # codes suspendus par A.C.I.S
         controle_licence(h)
         executer(c, gd.Telechargeur(h, log=log))
         return 0
@@ -427,7 +436,10 @@ def interface() -> None:
             j = info.get("jours_restants")
             detail = f"abonnement jusqu'au {fin}" + (f" ({j} j)" if j is not None else "")
             return info["nom"], detail, "#7CFC9A" if j is None or j > 30 else "#ffd166"
-        return etat.get("abo_titre", "Abonnement non activé"), "cliquez ici pour l'activer", "#ff8a80"
+        titre_abo = etat.get("abo_titre", "Abonnement non activé")
+        detail = {"Abonnement suspendu": "cliquez ici : nouveau code",
+                  "Abonnement à renouveler": "cliquez ici pour le renouveler"}.get(titre_abo, "cliquez ici pour l'activer")
+        return titre_abo, detail, "#ff8a80"
 
     def maj_licence(h=None) -> bool:
         try:
@@ -435,9 +447,27 @@ def interface() -> None:
             ok = True
         except licence.LicenceInvalide as e:
             etat["info"] = None
-            etat["abo_titre"] = "Abonnement non activé" if "Aucune" in str(e) else "Abonnement à renouveler"
+            etat["abo_titre"] = ("Abonnement non activé" if "Aucune" in str(e) else
+                                 "Abonnement suspendu" if str(e) == licence.BLOQUE else "Abonnement à renouveler")
             etat["abo_erreur"] = str(e)
             ok = False
+        bloque = not ok and etat.get("abo_erreur") == licence.BLOQUE
+        if bloque and etat["carte"] is not None and not etat["carte"].d.vide:
+            try:                                # code suspendu par A.C.I.S : plus de météo affichée
+                etat["carte"].charger(None)
+            except Exception:                   # noqa: BLE001
+                pass
+        if ok and etat.get("bloque"):           # débloqué par A.C.I.S : la météo revient
+            if etat["carte"] is not None and etat["carte"].d.vide:
+                root.after(0, demarrer_carte)
+            if etat.get("fen_act") is not None:
+                try:
+                    etat["fen_act"].destroy()
+                except Exception:               # noqa: BLE001
+                    pass
+                etat["fen_act"] = None
+            statut("✔ Abonnement rétabli", "green")
+        etat["bloque"] = bloque
         nom, detail, _coul = abonnement()
         if etat["carte"] is not None:
             etat["carte"].maj_abonnement()
@@ -478,22 +508,37 @@ def interface() -> None:
         if etat.get("fen_act") is not None:
             etat["fen_act"].lift(); return
         w = tk.Toplevel(root); etat["fen_act"] = w
-        w.title("Activer l'abonnement"); w.transient(fenetre()); w.resizable(False, False)
+        # déjà client (essai qui se termine, abonnement à renouveler, code suspendu) : même fenêtre, nom déjà
+        # rempli, il suffit de coller le nouveau code donné par A.C.I.S (prolongation d'essai, paiement, renouvellement)
+        connu = nom_enregistre()
+        w.title("Renouveler l'abonnement" if connu else "Activer l'abonnement")
+        w.transient(fenetre()); w.resizable(False, False)
         w.protocol("WM_DELETE_WINDOW", lambda: (w.destroy(), etat.update(fen_act=None)))
         F = ("Segoe UI", 11)
         tk.Label(w, text=MARQUE, font=("Segoe UI", 15, "bold"), fg=BLEU).pack(pady=(12, 0))
-        tk.Label(w, text="Activation par le technicien", font=("Segoe UI", 10), fg="#555").pack()
+        if connu:
+            if etat["info"]:
+                nom_abo, detail_abo, _c = abonnement()
+                tk.Label(w, text=f"{nom_abo} — {detail_abo}", font=("Segoe UI", 10, "bold"), fg="#333",
+                         wraplength=420).pack(padx=18)
+            else:
+                tk.Label(w, text=etat.get("abo_erreur") or etat.get("abo_titre", ""), font=("Segoe UI", 11, "bold"),
+                         fg="#c0392b", wraplength=420).pack(padx=18)
+            tk.Label(w, text="Prolongation d'essai, paiement ou renouvellement : collez le nouveau code A.C.I.S",
+                     font=("Segoe UI", 10), fg="#555", wraplength=420).pack(padx=18, pady=(4, 0))
+        else:
+            tk.Label(w, text="Activation par le technicien", font=("Segoe UI", 10), fg="#555").pack()
 
         tk.Label(w, text="Nom du client (ou du bateau) :", font=F).pack(anchor="w", padx=18, pady=(14, 2))
-        v_nom = tk.StringVar()
+        v_nom = tk.StringVar(value=connu)
         e_nom = ttk.Entry(w, textvariable=v_nom, font=("Segoe UI", 13), width=30); e_nom.pack(padx=18, fill="x")
-        e_nom.focus_set()
 
         tk.Label(w, text="Code d'activation :", font=F).pack(anchor="w", padx=18, pady=(12, 2))
         v_code = tk.StringVar()
         ligne = tk.Frame(w); ligne.pack(padx=18, fill="x")
         e_code = ttk.Entry(ligne, textvariable=v_code, font=("Consolas", 18), show="•", justify="center")
         e_code.pack(side="left", fill="x", expand=True)
+        (e_code if connu else e_nom).focus_set()
         voir = {"on": False}
 
         def basculer():   # œil : montre le code le temps de vérifier la saisie (technicien)
@@ -649,6 +694,24 @@ def interface() -> None:
             messagebox.showwarning("Météo Marine", "Cochez au moins vent ou vagues (drapeau → Paramètres).",
                                    parent=fenetre()); return
         if not maj_licence(etat.get("heure")):
+            if etat.get("bloque") and not etat.get("verif_bloque"):
+                # suspendu : A.C.I.S l'a peut-être débloqué entre-temps -> on relit la liste en ligne d'abord
+                etat["verif_bloque"] = True
+                statut("Vérification de l'abonnement…")
+
+                def relire():
+                    licence.maj_bloques(log)
+
+                    def suite():
+                        etat["verif_bloque"] = False
+                        if maj_licence(etat.get("heure")):
+                            lancer(manuel)
+                        else:
+                            statut(f"{licence.BLOQUE} ({TELEPHONES})", "red")
+                            fenetre_activation()
+                    root.after(0, suite)
+                threading.Thread(target=relire, daemon=True).start()
+                return
             fenetre_activation(); return
         etat["en_cours"] = True
         if etat["carte"] is not None:
@@ -671,6 +734,7 @@ def interface() -> None:
                 h = heure.heure_internet()
                 etat["heure"] = h
                 root.after(0, lambda: etat["carte"] is not None and etat["carte"].regler_heure(h))
+                licence.maj_bloques(log)
                 controle_licence(h)
                 statut("Recherche des dernières prévisions…")
                 tel = gd.Telechargeur(h, log=log, progression=progression_eta); etat["tel"] = tel
@@ -812,6 +876,8 @@ def interface() -> None:
 
     def ouvrir_xygrib_secours(parent=None):
         """Bouton de secours (Paramètres) : le dernier fichier météo dans XyGrib."""
+        if etat.get("bloque"):
+            fenetre_activation(); return
         cfg = lire_ui()
         f = dernier_fichier(cfg["dossier"])
         if not f:
@@ -856,12 +922,16 @@ def interface() -> None:
         try:
             h = heure.heure_internet()
             etat["heure"] = h
+            licence.maj_bloques(log)                       # codes suspendus par A.C.I.S (liste signée)
 
             def suite():
                 if etat["carte"] is not None:
                     etat["carte"].regler_heure(h)
-                if maj_licence(h) and v_auto.get():        # la météo se met à jour seule à l'ouverture
-                    lancer(manuel=False)
+                if maj_licence(h):
+                    if v_auto.get():                       # la météo se met à jour seule à l'ouverture
+                        lancer(manuel=False)
+                elif etat.get("bloque"):
+                    fenetre_activation()
             root.after(0, suite)
         except Exception:
             log("Pas de connexion Internet : la licence sera vérifiée au téléchargement.")
