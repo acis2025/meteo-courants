@@ -12,7 +12,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 | Quoi | Où | Version |
 |---|---|---|
 | Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202611252045** (25/11 20:45) |
-| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `97ab71b` | 202611282200 (carte style XyGrib + blocage des codes) — pas encore publiée (attend test Windows 7 + accord) ; installée sur le Dell pour le test ; les kits FLASH du Bureau ont 202611282045 (sans le style XyGrib) |
+| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `97ab71b` | 202611282200 (carte style XyGrib + blocage des codes) — pas encore publiée (attend test Windows 7 + accord) ; installée sur le Dell pour le test ; **aussi dans les kits FLASH (Sfax, Kélibia) du Bureau du Dell** (refaits le 28/11 22:10) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
 ## Règles pour publier (branche `main`, dossier `appli/`)
@@ -38,6 +38,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
+
+- **28/11 22:10 — Claude Code (Dell, `carte-acis-pc`)** : DÉCISION de l'utilisateur — **clés USB mises à jour avec le style XyGrib**. Fait : exe « Windows 7 à 11 » Sfax et Kélibia en VERSION 202611282200, modules vérifiés, démarrage testé ; copiés dans `FLASH_*\Windows 7 a 10\`, `.zip` refaits sans `cle_github.txt`. Générateurs (PC, APK) inchangés depuis 21:30.
 
 - **28/11 22:15 — chat claude.ai** : REVUE de `97ab71b` (style XyGrib, 202611282200) : OK — Python 3.8, aucune bibliothèque nouvelle (`licence.py` importe seulement `maj_en_ligne`, présent dans tous les exe), style invalide dans `carte_reglages.json` → retombe sur « xygrib ». Blocage : liste publiée vide (essai retiré). Toujours rien de publié (release 202611252045).
 - **28/11 22:00 — Claude Code (Dell, `carte-acis-pc`)** : DÉCISION de l'utilisateur — **la carte et sa configuration comme XyGrib**. Fait (comparaison avec XyGrib 1.2.6 sur le même fichier) : nouveau **style « comme XyGrib » par défaut** — couleurs du vent relevées sur XyGrib (en nœuds, 0–75 : bleu → turquoise → vert → jaune à 20 nd → orange → rouge → violet), terre kaki `#c8c878`, mer turquoise `#43c1b7` hors de la zone météo, grille des degrés en traits noirs fins, côtes et frontières noires fines, barbules noires fines plus serrées (sans chiffres : tous les ~30 px), flèches du courant bleues, couleurs « Partout » par défaut. L'ancien style sombre reste au choix : Paramètres → « Style de la carte : comme XyGrib / A.C.I.S (sombre) » (gardé dans `carte_reglages.json` → `style`). VERSION 202611282200, commit `97ab71b`, pas publié ; exe du Dell mis à jour. Limite : hors de la zone des côtes du fichier (vue « Toute la zone » très dézoomée) il n'y a pas de terres dessinées.
