@@ -50,7 +50,9 @@ def main(sortie: str) -> int:
         attendue = open(publique, encoding="ascii").read().strip()
         if base64.urlsafe_b64encode(ed25519.cle_publique(graine)).decode().rstrip("=") != attendue.rstrip("="):
             sys.exit("MAJ_CLE ne correspond pas à cle_maj_publique.txt")
-    texte = nettoyer(lire(SOURCE).decode("utf-8", "replace"))
+    local = os.environ.get("BLOQUES_FICHIER", "")        # copie fraîche du dépôt (actions/checkout), sans cache
+    brut = open(local, "rb").read() if local and os.path.exists(local) else lire(SOURCE)
+    texte = nettoyer(brut.decode("utf-8", "replace"))
     try:
         actuel = lire(PUBLIE)
     except Exception:                          # noqa: BLE001  (pas encore publiée)

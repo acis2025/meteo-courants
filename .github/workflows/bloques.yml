@@ -27,6 +27,13 @@ jobs:
         run: echo "Secret MAJ_CLE pas encore enregistre sur GitHub, publication sautee."
       - uses: actions/checkout@v4
         if: ${{ env.MAJ_CLE != '' }}
+      - name: Liste des generateurs (depot public acis-bloques, copie fraiche)
+        if: ${{ env.MAJ_CLE != '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: acis2025/acis-bloques
+          path: acis-bloques
+          persist-credentials: false
       - uses: actions/setup-python@v5
         if: ${{ env.MAJ_CLE != '' }}
         with:
@@ -34,6 +41,8 @@ jobs:
       - name: Lire, nettoyer et signer la liste
         id: liste
         if: ${{ env.MAJ_CLE != '' }}
+        env:
+          BLOQUES_FICHIER: acis-bloques/bloques.txt
         run: |
           set +e
           python publier_bloques.py sortie
