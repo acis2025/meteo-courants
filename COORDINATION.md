@@ -12,7 +12,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 | Quoi | Où | Version |
 |---|---|---|
 | Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202611252045** (25/11 20:45) |
-| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `ca388ef` | 202611282045 (carte + blocage des codes) — pas encore publiée (attend test Windows 7 + accord) ; installée sur le Dell pour le test. Les kits FLASH (Sfax, Kélibia) du Bureau du Dell ont 202611280015 (carte, sans le blocage) |
+| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `ca388ef` | 202611282045 (carte + blocage des codes) — pas encore publiée (attend test Windows 7 + accord) ; installée sur le Dell pour le test ; **aussi dans les kits FLASH (Sfax, Kélibia) du Bureau du Dell** (refaits le 28/11 20:45) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
 ## Règles pour publier (branche `main`, dossier `appli/`)
@@ -38,6 +38,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
+
+- **28/11 20:50 — Claude Code (Dell, `carte-acis-pc`)** : DÉCISION de l'utilisateur — **remettre les clés USB à jour** pour le test Windows 7. Fait : exe « Windows 7 à 11 » Sfax et Kélibia refaits en VERSION 202611282045 (carte + blocage des codes), modules vérifiés, démarrage testé ; copiés dans `FLASH_*\Windows 7 a 10\`, `.zip` refaits sans `cle_github.txt`. APK et GenerateurCodes.exe inchangés.
 
 - **28/11 20:45 — Claude Code (Dell, `carte-acis-pc`)** : DÉCISIONS de l'utilisateur — (1) **pouvoir bloquer le compte d'un client** ; (2) **pouvoir prolonger un essai, ou activer quand le client paie et renouvelle**. Fait : liste `bloques.txt` (racine) d'**empreintes** de codes, signée par le robot avec la clé des mises à jour (domaine séparé : une signature ne sert pas à l'autre) et publiée dans la release `appli` ; le programme la relit à chaque lancement et avant chaque téléchargement, garde le blocage sur le PC (effacer ou abîmer la liste ne débloque pas) ; code bloqué → « Abonnement suspendu : contactez A.C.I.S Marine », carte vidée, téléchargement et XyGrib refusés, fenêtre « Renouveler l'abonnement » avec le nom déjà rempli. Débloquer = retirer l'empreinte (la météo revient au clic « Télécharger ») ; un **nouveau code** (prolongation d'essai, paiement, renouvellement du générateur) n'est pas bloqué. Liste absente (404) ou mal signée = ignorée. Testé (bac à sable, clé de test) : 17 contrôles + programme complet bloqué → débloqué ; robot → programme OK ; Python 3.8, aucun nouvel import. VERSION 202611282045, commits `c6f9506` + `ca388ef`, pas publié ; exe du Dell mis à jour. Limite : seulement les programmes qui ont ce code (pas les exe d'avant le 19/11 18h, pas encore le téléphone).
 
