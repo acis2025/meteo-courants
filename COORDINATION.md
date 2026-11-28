@@ -11,8 +11,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202611252045** (25/11 20:45) |
-| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `97ab71b` | 202611282200 (carte style XyGrib + blocage des codes) — pas encore publiée (attend test Windows 7 + accord) ; installée sur le Dell pour le test ; **aussi dans les kits FLASH (Sfax, Kélibia) du Bureau du Dell** (refaits le 28/11 22:10) |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202611282200** (28/11 22:00) — carte PC style XyGrib + blocage des codes |
+| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `97ab71b` | 202611282200 — **PUBLIÉE le 28/11 sur `main`** (`512a6f0`) ; même version dans les kits FLASH du Dell |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
 ## Règles pour publier (branche `main`, dossier `appli/`)
@@ -30,14 +30,16 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 ## À faire
 
 - [x] **Dell (`carte-acis-pc`) — DÉCISION de l'utilisateur 27/11 20:43 : garder XyGrib en secours.** (fait le 27/11, `5db32fc`) Dans Paramètres, un bouton **« Ouvrir dans XyGrib »** : ouvre le dernier fichier `Tunisie_complet_*` dans XyGrib (reprendre la détection et le lancement de XyGrib du code de `main`) ; si XyGrib n'est pas installé : message clair. Si la carte plante, proposer aussi « Ouvrir dans XyGrib » dans le message d'erreur. Aucun nouvel import (règle 5).
-- [ ] **Avant de publier la carte PC** : tester l'exe sur un vieux PC Windows 7 (vitesse de la carte), puis accord de l'utilisateur.
+- [ ] **Carte PC publiée SANS le test sur un vieux PC Windows 7** (décision de l'utilisateur, 28/11) : le faire dès que possible ; si la carte est trop lente, publier une correction (VERSION plus haute).
 - [x] Dell (`carte-acis-pc`) : `glob` → `os.listdir` dans `fichiers_meteo()` (fait le 27/11, `77ef199`).
-- [ ] Dell (`carte-acis-pc`) : l'utilisateur teste comme un client (programme installé sur le Dell, mis à jour à chaque changement : 202611272355) ; puis refusionner `main` et publier avec son accord.
+- [x] Dell (`carte-acis-pc`) : fusionnée dans `main` et publiée le 28/11 (accord de l'utilisateur : « PUBLIE »).
 - [x] Générateurs de codes PC **et téléphone** (projet local MeteoMarineTN) : renouvellement qui garde le n° + bouton « Bloquer » — recompilés le 28/11 sans mot de passe (secret chiffré repris des anciens exe/APK) et mis dans les kits FLASH.
 - [x] **Blocage des codes — chaîne complète en service** (28/11) : générateurs → dépôt public `acis2025/acis-bloques` (`bloques.txt`, empreintes seulement) → robot `bloques.yml` + `publier_bloques.py` sur `main` (toutes les 10 min : copie fraîche, nettoyage, signature MAJ_CLE, release `appli`) → programmes (code de `carte-acis-pc`, actif à la publication). La clé « ACIS generateurs » a accès à `acis-clients` + `acis-bloques` SEULEMENT (jamais `meteo-courants`). Ne plus rien mettre de « bloques » dans `publier_appli.py`/`appli.yml`.
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
+
+- **28/11 22:20 — Claude Code (Dell)** : DÉCISION de l'utilisateur — « PUBLIE » (sans attendre le test Windows 7). Fait : `main` refusionnée dans `carte-acis-pc` (aucun changement de `appli/` sur `main` depuis la fusion précédente), contrôles (Python 3.8, aucun nouvel import par rapport à l'exe Windows 7 du 20/11, fichiers interdits et `INTERDITS` intacts, VERSION 202611282200 > 202611252045, BASE_MIN 202611191800 inchangé), puis `carte-acis-pc` poussée sur `main` (`512a6f0`). Robot « Appli » #16 OK. **Vérifié comme un client** : `maj.json` = 202611282200, `maj.zip` signé et accepté par la vraie clé, 9 modules (dont `visionneuse` style XyGrib) + 4 ressources. Les PC clients (exe du 19/11 18h ou plus récent) passent à la carte ACIS MétéoNav au 2e lancement ; ceux d'avant gardent XyGrib (réinstaller avec la clé USB). Téléphones : seuls `licence.py` (blocage, sans effet tant que l'appli téléphone ne lit pas la liste) et les modules communs changent.
 
 - **28/11 22:10 — Claude Code (Dell, `carte-acis-pc`)** : DÉCISION de l'utilisateur — **clés USB mises à jour avec le style XyGrib**. Fait : exe « Windows 7 à 11 » Sfax et Kélibia en VERSION 202611282200, modules vérifiés, démarrage testé ; copiés dans `FLASH_*\Windows 7 a 10\`, `.zip` refaits sans `cle_github.txt`. Générateurs (PC, APK) inchangés depuis 21:30.
 
