@@ -54,6 +54,32 @@ COUCHES = {   # nom : (libellé, échelle, unité, graduations de la légende, �
     "maree": ("Marée", ECH_MAREE, "m", [-1, -0.5, -0.2, 0, 0.2, 0.5, 1], True),
 }
 
+# ------------------------------------------------------------------ style de la carte (Paramètres → Style)
+# « xygrib » (par défaut, demande de l'utilisateur) : comme XyGrib — couleurs du vent de XyGrib (relevées sur XyGrib
+# 1.2.6, en nœuds), terre kaki, mer turquoise, grille des degrés, côtes et barbules noires fines, courant en bleu.
+# « acis » : l'ancien style sombre de la carte A.C.I.S.
+ECH_VENT_XY = [(0, "#288cff"), (3, "#00afff"), (6, "#00dce1"), (9, "#00f7b0"), (12, "#00ea9c"), (15, "#82f059"),
+               (18, "#f0f503"), (21, "#ffed00"), (24, "#ffdb00"), (27, "#ffc700"), (30, "#ffb400"), (33, "#ff9800"),
+               (36, "#ff7e00"), (42, "#ec7814"), (48, "#e06128"), (54, "#d5453c"), (60, "#be2c50"), (66, "#aa1464"),
+               (75, "#8c328c")]
+STYLES = {
+    "xygrib": {"terre": "#c8c878", "mer": "#43c1b7", "hors": None, "cote": "#000000", "cote_l": 1.1,
+               "double": False, "frontiere": "#000000", "grille": "#000000", "trait": "#000000", "halo": None,
+               "trait_l": 1.15, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
+    "acis": {"terre": "#3b3f5c", "mer": "#2b3358", "hors": "#1a2046", "cote": "#0a0c1e", "cote_l": 1.2,
+             "double": True, "frontiere": "#c8cbe0", "grille": None, "trait": "#121a45", "halo": "#ffffff",
+             "trait_l": 1.6, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
+}
+
+
+def infos_couche(couche: str, style: str) -> tuple:
+    """(libellé, échelle, unité, graduations, régulière) de la couche, selon le style de la carte."""
+    if style == "xygrib" and couche in ("vent", "rafales"):
+        lib, _e, unite, _g, _r = COUCHES[couche]
+        return lib, ECH_VENT_XY, unite, [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75], False
+    return COUCHES[couche]
+
+
 VILLES = [("Tunis", 36.806, 10.181), ("Sfax", 34.740, 10.760), ("Sousse", 35.826, 10.636), ("Kélibia", 36.847, 11.093),
           ("Bizerte", 37.274, 9.873), ("Gabès", 33.881, 10.098), ("Houmt Souk", 33.875, 10.857),
           ("Mahdia", 35.505, 11.062), ("Kerkennah", 34.71, 11.25), ("Hammamet", 36.40, 10.61),
@@ -917,6 +943,7 @@ class Visionneuse:
         self.chiffres = tk.BooleanVar(value=reg.get("valeurs", True))
         self.marge_on = tk.BooleanVar(value=reg.get("marge", True))
         self.villes_on = tk.BooleanVar(value=reg.get("villes", True))
+        self.style = tk.StringVar(value=reg.get("style", "xygrib") if reg.get("style") in STYLES else "xygrib")
         self.vitesse = tk.IntVar(value=reg.get("vitesse_ms", 700))
         # où chaque couche est colorée (mer / terre / partout) et flèches du courant en plus de la couche
         self._zones = {c: z for c, z in (reg.get("zones") or {}).items()
@@ -1148,6 +1175,22 @@ class Visionneuse:
         self._sauver_options()
         self.dessiner()
 
+    @property
+    def st(self) -> dict:
+        """Couleurs et traits du style de carte choisi."""
+        return STYLES.get(self.style.get(), STYLES["xygrib"])
+
+    def _style_change(self):
+        """Style XyGrib / A.C.I.S : gardé, et tout ce qui dépend des couleurs est refait."""
+        r = lire_reglages()
+        r["style"] = self.style.get()
+        ecrire_reglages(r)
+        self._img = self._img_cle = None
+        if hasattr(self, "_logo_fil"):
+            del self._logo_fil
+        self._options_couche()                         # boutons Mer / Terre / Partout à jour
+        self.dessiner()
+
     def _couche_change(self):
         self._options_couche()
         self.dessiner()
@@ -1299,6 +1342,12 @@ class Visionneuse:
         self.cb_marge.pack(fill="x")
         tk.Checkbutton(corps, text="Afficher les noms des villes", variable=self.villes_on,
                        command=self._reglage_change, **opt).pack(fill="x")
+        ls = tk.Frame(corps, bg="#f7f8fc")
+        ls.pack(fill="x", pady=(10, 0))
+        tk.Label(ls, text="Style de la carte :", **opt).pack(side="left")
+        for val, txt in (("xygrib", "comme XyGrib"), ("acis", "A.C.I.S (sombre)")):
+            tk.Radiobutton(ls, text=txt, value=val, variable=self.style, command=self._style_change,
+                           **opt).pack(side="left", padx=4)
         lp = tk.Frame(corps, bg="#f7f8fc")
         lp.pack(fill="x", pady=(10, 0))
         tk.Label(lp, text="Pas des flèches ◀ ▶ :", **opt).pack(side="left")
@@ -1606,13 +1655,15 @@ class Visionneuse:
         g = self.d.grille(couche, self.k)
         if g is None:
             return None
+        st = self.st
         cle = (couche, zone, self.k, self.W, self.H, round(self.vue["lat"], 5), round(self.vue["lon"], 5),
-               round(self.vue["z"], 5))
+               round(self.vue["z"], 5), self.style.get())
         if cle == self._img_cle:
             return self._img
-        lib, ech, _u, _g, reg = COUCHES[couche]
+        lib, ech, _u, _g, reg = infos_couche(couche, self.style.get())
         table, indice = palette(ech, reg)
-        fond = "#1a2046"
+        fond = st["hors"] or st["mer"]               # hors de la zone météo (style XyGrib : mer / terre, voir plus bas)
+        terre_hors = None if st["hors"] else st["terre"]
         w, h = (self.W + PAS - 1) // PAS, (self.H + PAS - 1) // PAS
         p, cos = self._ppd(), math.cos(math.radians(35.6))
         lons = [self.vue["lon"] + ((x + 0.5) * PAS - self.W / 2) / p for x in range(w)]
@@ -1623,26 +1674,30 @@ class Visionneuse:
             i0 = int(math.floor(xg))
             cols.append((i0, xg - i0) if 0 <= i0 < g.ni else None)
         v, ni = g.v, g.ni
-        masque = self._masque_terre(w, h, PAS) if zone == "terre" else None
+        avec_masque = zone == "terre" or terre_hors is not None
+        masque = self._masque_terre(w, h, PAS) if avec_masque else None
+
+        def hors(mligne, xi):                        # hors de la zone météo : terre kaki / mer (style XyGrib)
+            return terre_hors if (terre_hors and mligne is not None and mligne[xi]) else fond
         lignes = []
         for y in range(h):
             la = self.vue["lat"] - ((y + 0.5) * PAS - self.H / 2) * cos / p
             yg = (la - g.lat1) / g.dlat
             j0 = int(math.floor(yg))
+            mligne = masque[y] if masque is not None else None
             if not 0 <= j0 < g.nj:
-                lignes.append("{" + " ".join([fond] * w) + "}")
+                lignes.append("{" + " ".join([hors(mligne, xi) for xi in range(w)]) + "}")
                 continue
             fy = yg - j0
             j1 = min(j0 + 1, g.nj - 1)
             b0, b1 = j0 * ni, j1 * ni
             ligne = []
-            mligne = masque[y] if masque is not None else None
             for xi, c in enumerate(cols):
                 if c is None:
-                    ligne.append(fond)
+                    ligne.append(hors(mligne, xi))
                     continue
-                if mligne is not None and not mligne[xi]:
-                    ligne.append("#2b3358")          # mer (mode « Terre ») : un peu plus claire que la terre sèche
+                if zone == "terre" and mligne is not None and not mligne[xi]:
+                    ligne.append(st["mer"])          # mer (mode « Terre ») : couleur de la mer du style
                     continue
                 i0, fx = c
                 i1 = i0 + 1 if i0 + 1 < ni else i0
@@ -1656,7 +1711,7 @@ class Visionneuse:
                             s += vv * ww
                             q += ww
                     if q < 0.25:
-                        ligne.append(fond)
+                        ligne.append(hors(mligne, xi))
                         continue
                     val = s / q
                 ligne.append(table[indice(val)])
@@ -1670,6 +1725,10 @@ class Visionneuse:
     def dessiner(self, rapide: bool = False):
         cv = self.cv
         cv.delete("all")
+        st = self.st
+        fond_cv = st["hors"] or st["mer"]
+        if cv.cget("bg") != fond_cv:
+            cv.configure(bg=fond_cv)
         couche = self.couche.get()
         if couche != "carte" and self.d.grille(couche, self.k) is None and couche != "vent":
             couche = "vent"
@@ -1690,23 +1749,37 @@ class Visionneuse:
                     x, y = self.xy(la, lo)
                     pts += (x, y)
                 if len(pts) >= 6:
-                    cv.create_polygon(pts, fill="#3b3f5c", outline="#0a0c1e", width=1.2 * ECH)
+                    cv.create_polygon(pts, fill=st["terre"], outline="", width=0)
+            for trait in self._traits_cote():          # côtes (sans les bords de découpage de la carte)
+                pts = []
+                for la, lo in trait:
+                    pts += self.xy(la, lo)
+                if len(pts) >= 4:
+                    cv.create_line(pts, fill=st["cote"], width=st["cote_l"] * ECH, joinstyle="round")
         else:
             for trait in self._traits_cote():          # vraies côtes seulement (sans les bords de découpage)
                 pts = []
                 for la, lo in trait:
                     pts += self.xy(la, lo)
                 if len(pts) >= 4:
-                    cv.create_line(pts, fill="#0a0c1e", width=3.2 * ECH, joinstyle="round")
-                    cv.create_line(pts, fill="#f2f4fb", width=1.3 * ECH, joinstyle="round")
+                    if st["double"]:
+                        cv.create_line(pts, fill="#0a0c1e", width=3.2 * ECH, joinstyle="round")
+                        cv.create_line(pts, fill="#f2f4fb", width=1.3 * ECH, joinstyle="round")
+                    else:                              # style XyGrib : trait noir fin
+                        cv.create_line(pts, fill=st["cote"], width=st["cote_l"] * ECH, joinstyle="round")
         for ligne in self.frontieres:
             pts = []
             for la, lo in ligne:
                 pts += self.xy(la, lo)
             if len(pts) >= 4:
+                if not st["double"]:                   # style XyGrib : frontières en trait noir fin
+                    cv.create_line(pts, fill=st["frontiere"], width=1 * ECH)
+                    continue
                 if not remplir:
                     cv.create_line(pts, fill="#0a0c1e", width=2.6 * ECH)
                 cv.create_line(pts, fill="#c8cbe0" if remplir else "#ffffff", dash=(5, 4), width=1 * ECH)
+        if st["grille"]:
+            self._grille(st["grille"])
         if remplir:
             self._filigrane()
         if not rapide:
@@ -1953,14 +2026,14 @@ class Visionneuse:
                     out = self.tk.PhotoImage(width=w, height=h)
                     # « gravé » dans la terre : le fond blanc du logo disparaît, seuls les traits foncés
                     # (ancre, lettres) ressortent, un peu plus clairs que la terre
-                    fr, fg, fb = _hex("#3b3f5c")             # couleur de la terre
-                    tr, tg, tb = _hex("#6a71a0")             # couleur des traits
+                    fr, fg, fb = _hex(self.st["terre"])      # couleur de la terre
+                    tr, tg, tb = _hex(self.st["logo_trait"])  # couleur des traits
                     lignes, transp = [], []
                     for y in range(h):
                         lig = []
                         for x in range(w):
                             if src.transparency_get(x, y):
-                                lig.append("#3b3f5c")
+                                lig.append(self.st["terre"])
                                 transp.append((x, y))
                                 continue
                             r, g, b = src.get(x, y)[:3]
@@ -2091,7 +2164,8 @@ class Visionneuse:
         fx, fy = math.cos(math.pi / 6), math.sin(math.pi / 6)
         bx, by = px * fx + ux * fy, py * fx + uy * fy
         if kt < 2.5:
-            cv.create_oval(x - S(4), y - S(4), x + S(4), y + S(4), outline="#121a45", width=1.6 * ECH)
+            cv.create_oval(x - S(4), y - S(4), x + S(4), y + S(4), outline=self.st["trait"],
+                           width=self.st["trait_l"] * ECH)
             return
         traits, tri = [(x, y, x + ux * L, y + uy * L)], []
         reste, d = int(round(kt / 5) * 5), 0.0
@@ -2114,19 +2188,26 @@ class Visionneuse:
                 d = E
             ax, ay = pied(d)
             traits.append((ax, ay, ax + bx * B / 2, ay + by * B / 2))
-        for lw, c in ((3.6, "#ffffff"), (1.6, "#121a45")):
+        st = self.st
+        passes = (((3.6, st["halo"]),) if st["halo"] else ()) + ((st["trait_l"], st["trait"]),)
+        for lw, c in passes:
             for t in traits:
                 cv.create_line(*t, width=lw * ECH, fill=c, capstyle="round")
         for t in tri:
-            cv.create_polygon(*t, fill="#121a45", outline="#ffffff")
-        cv.create_oval(x - 1.6 * ECH, y - 1.6 * ECH, x + 1.6 * ECH, y + 1.6 * ECH, fill="#121a45", outline="")
+            cv.create_polygon(*t, fill=st["trait"], outline=st["halo"] or st["trait"])
+        if st["halo"]:
+            cv.create_oval(x - 1.6 * ECH, y - 1.6 * ECH, x + 1.6 * ECH, y + 1.6 * ECH, fill=st["trait"], outline="")
 
-    def _fleche(self, x, y, vers, taille, epais: float = 1.0):
+    def _fleche(self, x, y, vers, taille, epais: float = 1.0, couleur: str = None):
         a = math.radians(vers)
         dx, dy = math.sin(a), -math.cos(a)
         x1, y1, x2, y2 = x - dx * taille / 2, y - dy * taille / 2, x + dx * taille / 2, y + dy * taille / 2
         pointe = S(6) * epais
-        for lw, c in ((3.4 * ECH * epais, "#ffffff"), (1.6 * ECH * epais, "#121a45")):
+        st = self.st
+        c_trait = couleur or st["trait"]
+        passes = (((3.4 * ECH * epais, st["halo"]),) if st["halo"] else ()) + \
+            ((max(st["trait_l"], 1.3) * ECH * epais, c_trait),)
+        for lw, c in passes:
             self.cv.create_line(x1, y1, x2, y2, width=lw, fill=c, capstyle="round")
             self.cv.create_line(x2 - pointe * math.sin(a - .5), y2 + pointe * math.cos(a - .5), x2, y2,
                                 x2 - pointe * math.sin(a + .5), y2 + pointe * math.cos(a + .5), width=lw, fill=c,
@@ -2140,7 +2221,8 @@ class Visionneuse:
         """Où la couche est montrée : « mer », « terre » ou « partout » (vagues, courant, marée : la mer)."""
         if couche not in self.ZONES_COUCHE:
             return "mer"
-        return self._zones.get(couche, self.ZONE_DEFAUT[couche])
+        defaut = "partout" if self.style.get() == "xygrib" else self.ZONE_DEFAUT[couche]   # XyGrib : partout
+        return self._zones.get(couche, defaut)
 
     def _dans_zone(self, zone: str, la: float, lo: float) -> bool:
         if zone == "partout":
@@ -2155,7 +2237,7 @@ class Visionneuse:
         c = self.d.courant(self.k, la, lo)
         if not c or c[0] < 0.05:
             return
-        self._fleche(x, y, c[1], S(18 + min(c[0], 2.5) * 12), epais=1.35)
+        self._fleche(x, y, c[1], S(18 + min(c[0], 2.5) * 12), epais=1.35, couleur=self.st["courant"])
         if chiffres:
             a = math.radians(c[1])
             self._etiquette(x + math.cos(a) * S(18), y + math.sin(a) * S(18), f"{c[0]:.1f}", "#bff3ff")
@@ -2164,7 +2246,8 @@ class Visionneuse:
         """UNE seule chose à la fois : la couche choisie (barbules, flèches ou valeurs), dans sa zone.
         En plus, si demandé : les flèches du courant (décalées d'une demi-maille pour ne rien cacher)."""
         p = self._ppd()
-        pas_deg = next((v for v in (1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2) if v * p >= S(58)), 2)
+        ecart = 58 if self.chiffres.get() else self.st["pas_symboles"]   # sans chiffres : plus serré (XyGrib)
+        pas_deg = next((v for v in (1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2) if v * p >= S(ecart)), 2)
         cos = math.cos(math.radians(35.6))
         pas_la = pas_deg * cos
         la_h, lo_g = self.geo(-20, -20)
@@ -2246,6 +2329,24 @@ class Visionneuse:
                             self._etiquette(x + math.cos(a) * S(16), y + math.sin(a) * S(16), f"{h:.1f}")
                 la += pas_la
 
+    def _grille(self, couleur: str):
+        """Grille des latitudes / longitudes en traits fins (comme XyGrib) : 1° à la vue de toute la Tunisie,
+        plus serrée quand on zoome (au moins ~70 pixels entre deux traits)."""
+        p = self._ppd()
+        pas = next((v for v in (0.25, 0.5, 1, 2, 5) if v * p >= S(70)), 5)
+        la_h, lo_g = self.geo(0, 0)
+        la_b, lo_d = self.geo(self.W, self.H)
+        lo = math.ceil(lo_g / pas) * pas
+        while lo <= lo_d:
+            x, _y = self.xy(la_h, lo)
+            self.cv.create_line(x, 0, x, self.H, fill=couleur, width=1)
+            lo += pas
+        la = math.ceil(la_b / pas) * pas
+        while la <= la_h:
+            _x, y = self.xy(la, lo_g)
+            self.cv.create_line(0, y, self.W, y, fill=couleur, width=1)
+            la += pas
+
     def _villes(self):
         zones = []
         for nom, la, lo in VILLES:
@@ -2302,7 +2403,7 @@ class Visionneuse:
                            + (" (flèches du courant en plus)" if self.avec_courant.get() and self.d.courants else ""),
                            anchor="w", font=("Segoe UI", 9, "bold"), fill=BLEU)
             return
-        lib, ech, unite, grad, reg = COUCHES[couche]
+        lib, ech, unite, grad, reg = infos_couche(couche, self.style.get())
         table, indice = palette(ech, reg)
         larg = max(S(200), lg.winfo_width() - S(120))
         x0 = S(60)
