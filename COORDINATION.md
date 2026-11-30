@@ -11,8 +11,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202611282200** (28/11 22:00) — carte PC style XyGrib + blocage des codes |
-| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `233248f` | 202611300800 (téléchargement plus rapide) — pas publiée ; la version en ligne est 202611282200 (`512a6f0`, = kits FLASH du Dell) |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202611300800** (30/11 08:00) — carte PC style XyGrib + blocage des codes + téléchargement plus rapide |
+| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; les kits FLASH du Dell ont 202611282200 (ils prennent la mise à jour en ligne au 2e lancement) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
 ## Règles pour publier (branche `main`, dossier `appli/`)
@@ -39,6 +39,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
+
+- **30/11 09:15 — Claude Code (Dell)** : DÉCISION de l'utilisateur — « publie » l'accélération du téléchargement. Fait : `main` refusionnée (aucun changement de `appli/` sur `main`), contrôles (Python 3.8, aucun nouvel import, fichiers interdits intacts, VERSION 202611300800 > 202611282200, BASE_MIN inchangé), poussé sur `main` (`4eb0162`). Robot « Appli » OK. Vérifié comme un client : `maj.json` = 202611300800, paquet signé accepté par la vraie clé, téléchargement en parallèle + liste des bloqués en arrière-plan présents.
 
 - **30/11 09:05 — Claude Code (Dell)** : DÉCISION de l'utilisateur — **robot des codes bloqués immédiat**. Fait : workflow `declencher.yml` dans `acis2025/acis-bloques` (à chaque changement de `bloques.txt` : appel `workflow_dispatch` du robot `bloques.yml` de meteo-courants) ; clé GitHub fine-grained « Declencheur robot codes bloques » créée avec l'utilisateur (meteo-courants SEULEMENT, Actions RW + Metadata RO, jusqu'au 29/11/2027 ; ne peut pas modifier le code), collée par l'utilisateur dans le secret `ROBOT_DECLENCHEUR` d'acis-bloques. **Essai réel** : code fictif bloqué -> liste signée publiée en 20 s ; retiré -> 36 s ; liste revenue à l'identique. Si la clé expire, le robot repasse seulement à son heure (6-9 h) : la refaire avant le 29/11/2027.
 
