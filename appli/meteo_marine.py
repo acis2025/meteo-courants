@@ -734,8 +734,10 @@ def interface() -> None:
                 h = heure.heure_internet()
                 etat["heure"] = h
                 root.after(0, lambda: etat["carte"] is not None and etat["carte"].regler_heure(h))
-                licence.maj_bloques(log)
-                controle_licence(h)
+                # liste des codes suspendus relue EN MÊME TEMPS que le téléchargement (un réseau lent ne fait
+                # plus attendre la météo) ; elle est appliquée à la fin (maj_licence dans fin())
+                threading.Thread(target=licence.maj_bloques, args=(log,), daemon=True).start()
+                controle_licence(h)                    # avec la dernière liste déjà enregistrée sur le PC
                 statut("Recherche des dernières prévisions…")
                 tel = gd.Telechargeur(h, log=log, progression=progression_eta); etat["tel"] = tel
                 ancien_log = tel.log
@@ -922,7 +924,15 @@ def interface() -> None:
         try:
             h = heure.heure_internet()
             etat["heure"] = h
-            licence.maj_bloques(log)                       # codes suspendus par A.C.I.S (liste signée)
+
+            def bloques():                                 # codes suspendus par A.C.I.S (liste signée), en
+                licence.maj_bloques(log)                   # arrière-plan : la météo part sans l'attendre
+
+                def appliquer():
+                    if not maj_licence(etat.get("heure")) and etat.get("bloque"):
+                        fenetre_activation()
+                root.after(0, appliquer)
+            threading.Thread(target=bloques, daemon=True).start()
 
             def suite():
                 if etat["carte"] is not None:

@@ -436,52 +436,80 @@ def fichier_robot(tel: "Telechargeur", dossier: str, jours: int, pas: int, coura
     url = URL_METEO.format(pas=1 if int(pas) == 1 else 3) + "?t=" + str(int(time.time() // 60))
     tel.log("Fichier météo préparé (robot A.C.I.S)…")
     tel.progression(1, 100)
+    # les autres fichiers du robot (pluie + nuages, courants, marée) partent EN MÊME TEMPS que le vent et les
+    # vagues : sur un réseau irrégulier, une lenteur sur l'un ne retarde plus les autres
+    fond = {}
+
+    def en_fond(cle, f):
+        def g():
+            try:
+                fond[cle] = f()
+            except Exception as e:                      # noqa: BLE001
+                fond[cle] = e
+        t = threading.Thread(target=g, daemon=True)
+        t.start()
+        return t
+    fils = [en_fond("ciel", lambda: tel.get_robot(URL_CIEL.format(pas=1 if int(pas) == 1 else 3) + "?t=" +
+                                                  str(int(time.time() // 60)), 120, 0, 0, "pluie et nuages"))]
+    if courants:
+        fils.append(en_fond("courants", lambda: tel.courants(nom_provisoire("courants", dossier))))
+    if maree:
+        fils.append(en_fond("maree", lambda: telecharger_maree(tel, dossier)))
+
+    def attendre():
+        for t in fils:
+            t.join()
+
+    def abandon(message):                               # pas de fichier du robot : on attend les autres
+        tel.log(message)                                # (le téléchargement direct NOAA réécrit les mêmes noms)
+        attendre()
+        return None
     try:
-        r = tel.get_robot(url, 180, 2, 70, "fichier du robot")
+        r = tel.get_robot(url, 180, 2, 80, "fichier du robot")
     except ErreurReseau as e:
-        tel.log(f"  robot indisponible ({e}) : téléchargement direct NOAA (plus long)")
+        abandon(f"  robot indisponible ({e}) : téléchargement direct NOAA (plus long)")
         time.sleep(2)                                   # le temps que l'écran affiche la raison
         return None
     b = r.content
     if r.status_code != 200 or b[:4] != b"GRIB":
-        tel.log(f"  robot indisponible (code {r.status_code}) : téléchargement direct NOAA")
-        return None
+        return abandon(f"  robot indisponible (code {r.status_code}) : téléchargement direct NOAA")
     ref = _date_ref(b)
     if ref is None:
-        tel.log("  fichier du robot illisible : téléchargement direct NOAA")
-        return None
+        return abandon("  fichier du robot illisible : téléchargement direct NOAA")
     if run_noaa:
         dernier = dt.datetime.strptime(run_noaa[0] + run_noaa[1], "%Y%m%d%H").replace(tzinfo=dt.timezone.utc)
         if ref.tzinfo is None:
             ref = ref.replace(tzinfo=dt.timezone.utc)
         if ref < dernier - dt.timedelta(hours=6):     # robot en panne (2 runs de retard ou plus)
-            tel.log(f"  le robot a le run du {ref:%d/%m %H}h UTC, NOAA a déjà celui du {dernier:%d/%m %H}h UTC : "
-                    "téléchargement direct NOAA (plus long)")
-            return None
+            return abandon(f"  le robot a le run du {ref:%d/%m %H}h UTC, NOAA a déjà celui du {dernier:%d/%m %H}h "
+                           "UTC : téléchargement direct NOAA (plus long)")
         if ref < dernier:     # NOAA vient de publier : le robot le prépare (≈ 20 min). On ne fait pas attendre
             tel.log(f"  NOAA vient de publier le run du {dernier:%d/%m %H}h UTC, le robot le prépare : "
                     f"run du {ref:%d/%m %H}h UTC pris tout de suite (le nouveau à la prochaine mise à jour)")
     elif tel.heure - ref > dt.timedelta(hours=13):      # NOAA injoignable : on ne garde qu'un fichier récent
-        tel.log("  fichier du robot trop ancien : téléchargement direct NOAA")
-        return None
+        return abandon("  fichier du robot trop ancien : téléchargement direct NOAA")
     tel.run_publie = ref
     max_h = int(jours) * 24
     garde = bytearray(b"".join(m for m in _messages(b) if _echeance_message(m) <= max_h))
     heures = heures_fichier(bytes(garde))             # les heures du vent et des vagues
     tel.log(f"  run du {ref:%d/%m %H}h UTC, {len(garde) / 1e6:.1f} Mo")
-    garde = bytearray(ajouter_ciel(tel, bytes(garde), ref, pas, heures, (70, 88)))   # pluie + nuages (facultatif)
-    tel.progression(90, 100)
+    tel.progression(85, 100)
+    attendre()                                        # pluie + nuages, courants, marée (déjà en route)
+    rc = fond.get("ciel")
+    garde = bytearray(ajouter_ciel(tel, bytes(garde), ref, pas, heures,
+                                   reponse=rc if not isinstance(rc, Exception) else None,
+                                   erreur=rc if isinstance(rc, Exception) else None))   # facultatif
+    tel.progression(95, 100)
     if courants:
+        fc = fond.get("courants")
         try:
-            fc = tel.courants(nom_provisoire("courants", dossier))
+            if isinstance(fc, Exception):
+                raise fc
             if fc:
                 garde += garder_heures(open(fc, "rb").read(), heures)
                 os.remove(fc)
         except Exception as e:
             tel.log(f"  courants non ajoutés : {e}")
-    if maree:
-        tel.progression(96, 100)
-        telecharger_maree(tel, dossier)
     tel.progression(100, 100)
     dest = nom_fichier("complet", dossier, tel.heure)
     with open(dest + ".part", "wb") as f:
@@ -524,14 +552,19 @@ def a_pluie_nuages(b: bytes) -> bool:
     return any(_parametre(m) in PLUIE_NUAGES for m in _messages(b))
 
 
-def ajouter_ciel(tel: "Telechargeur", garde: bytes, ref, pas: int, heures: set = None, avancement=(0, 0)) -> bytes:
+def ajouter_ciel(tel: "Telechargeur", garde: bytes, ref, pas: int, heures: set = None, avancement=(0, 0),
+                 reponse=None, erreur: Exception = None) -> bytes:
     """Ajoute la pluie et les nuages préparés par le robot, seulement s'ils sont du MÊME run que `garde`
-    (sinon les heures ne correspondraient pas). Facultatif : en cas d'échec, `garde` est rendu tel quel."""
+    (sinon les heures ne correspondraient pas). Facultatif : en cas d'échec, `garde` est rendu tel quel.
+    reponse / erreur : fichier déjà téléchargé en même temps que le vent (sinon il est téléchargé ici)."""
     if ref is None:
         return garde
     try:
-        rc = tel.get_robot(URL_CIEL.format(pas=1 if int(pas) == 1 else 3) + "?t=" + str(int(time.time() // 60)), 120,
-                           avancement[0], avancement[1], "pluie et nuages")
+        if erreur is not None:
+            raise erreur
+        rc = reponse if reponse is not None else tel.get_robot(
+            URL_CIEL.format(pas=1 if int(pas) == 1 else 3) + "?t=" + str(int(time.time() // 60)), 120,
+            avancement[0], avancement[1], "pluie et nuages")
         bc = rc.content
         if rc.status_code == 200 and bc[:4] == b"GRIB" and _date_ref(bc) == ref:
             ajout = garder_heures(bc, heures if heures is not None else heures_fichier(garde))
