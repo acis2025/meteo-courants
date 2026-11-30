@@ -929,7 +929,11 @@ def interface() -> None:
                 licence.maj_bloques(log)                   # arrière-plan : la météo part sans l'attendre
 
                 def appliquer():
-                    if not maj_licence(etat.get("heure")) and etat.get("bloque"):
+                    etait_bloque = etat.get("bloque")
+                    if maj_licence(etat.get("heure")):
+                        if etait_bloque and v_auto.get():  # débloqué par A.C.I.S : la météo se met à jour
+                            lancer(manuel=False)
+                    elif etat.get("bloque"):
                         fenetre_activation()
                 root.after(0, appliquer)
             threading.Thread(target=bloques, daemon=True).start()
