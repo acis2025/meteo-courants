@@ -12,7 +12,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 | Quoi | Où | Version |
 |---|---|---|
 | Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202611300800** (30/11 08:00) — carte PC style XyGrib + blocage des codes + téléchargement plus rapide |
-| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; les kits FLASH du Dell ont 202611282200 (ils prennent la mise à jour en ligne au 2e lancement) |
+| Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; même version dans les kits FLASH du Dell (refaits le 30/11) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
 ## Règles pour publier (branche `main`, dossier `appli/`)
@@ -39,6 +39,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
+
+- **30/11 09:25 — Claude Code (Dell)** : DÉCISION de l'utilisateur — clés USB à jour. Fait : exe « Windows 7 à 11 » Sfax et Kélibia en VERSION 202611300800 (= version en ligne), modules vérifiés, démarrage testé ; copiés dans `FLASH_*\Windows 7 a 10\`, `.zip` refaits sans `cle_github.txt`. Générateurs inchangés.
 
 - **30/11 09:15 — Claude Code (Dell)** : DÉCISION de l'utilisateur — « publie » l'accélération du téléchargement. Fait : `main` refusionnée (aucun changement de `appli/` sur `main`), contrôles (Python 3.8, aucun nouvel import, fichiers interdits intacts, VERSION 202611300800 > 202611282200, BASE_MIN inchangé), poussé sur `main` (`4eb0162`). Robot « Appli » OK. Vérifié comme un client : `maj.json` = 202611300800, paquet signé accepté par la vraie clé, téléchargement en parallèle + liste des bloqués en arrière-plan présents.
 
