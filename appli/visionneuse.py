@@ -2248,10 +2248,10 @@ class Visionneuse:
         """UNE seule chose à la fois : la couche choisie (barbules, flèches ou valeurs), dans sa zone.
         En plus, si demandé : les flèches du courant (décalées d'une demi-maille pour ne rien cacher)."""
         p = self._ppd()
-        ecart = 46 if self.chiffres.get() else self.st["pas_symboles"]   # sans chiffres : plus serré (XyGrib)
-        # plus de flèches (demande de l'utilisateur 01/12) : écart mini 46 px au lieu de 58, et des pas
-        # intermédiaires (3/4°, 1,5°) pour ne plus sauter du simple au double
-        pas_deg = next((v for v in (1 / 16, 1 / 8, 1 / 4, 1 / 2, 3 / 4, 1, 1.5, 2) if v * p >= S(ecart)), 2)
+        ecart = 54 if self.chiffres.get() else self.st["pas_symboles"]   # sans chiffres : plus serré (XyGrib)
+        # plus de flèches (choix « moyen » de l'utilisateur 01/12) : écart mini 54 px au lieu de 58, et des pas
+        # intermédiaires (3/8°, 3/4°, 1,5°) pour ne plus sauter du simple au double
+        pas_deg = next((v for v in (1 / 16, 1 / 8, 1 / 4, 3 / 8, 1 / 2, 3 / 4, 1, 1.5, 2) if v * p >= S(ecart)), 2)
         cos = math.cos(math.radians(35.6))
         pas_la = pas_deg * cos
         la_h, lo_g = self.geo(-20, -20)
