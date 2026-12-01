@@ -65,10 +65,10 @@ ECH_VENT_XY = [(0, "#288cff"), (3, "#00afff"), (6, "#00dce1"), (9, "#00f7b0"), (
 STYLES = {
     "xygrib": {"terre": "#c8c878", "mer": "#43c1b7", "hors": None, "cote": "#000000", "cote_l": 1.1,
                "double": False, "frontiere": "#000000", "grille": "#000000", "trait": "#000000", "halo": None,
-               "trait_l": 1.15, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
+               "trait_l": 1.15, "barbule_l": 2.4, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
     "acis": {"terre": "#3b3f5c", "mer": "#2b3358", "hors": "#1a2046", "cote": "#0a0c1e", "cote_l": 1.2,
              "double": True, "frontiere": "#c8cbe0", "grille": None, "trait": "#121a45", "halo": "#ffffff",
-             "trait_l": 1.6, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
+             "trait_l": 1.6, "barbule_l": 2.5, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
 }
 
 
@@ -2165,7 +2165,7 @@ class Visionneuse:
         bx, by = px * fx + ux * fy, py * fx + uy * fy
         if kt < 2.5:
             cv.create_oval(x - S(4), y - S(4), x + S(4), y + S(4), outline=self.st["trait"],
-                           width=self.st["trait_l"] * ECH)
+                           width=self.st.get("barbule_l", self.st["trait_l"]) * ECH)
             return
         traits, tri = [(x, y, x + ux * L, y + uy * L)], []
         reste, d = int(round(kt / 5) * 5), 0.0
@@ -2189,7 +2189,8 @@ class Visionneuse:
             ax, ay = pied(d)
             traits.append((ax, ay, ax + bx * B / 2, ay + by * B / 2))
         st = self.st
-        passes = (((3.6, st["halo"]),) if st["halo"] else ()) + ((st["trait_l"], st["trait"]),)
+        bl = st.get("barbule_l", st["trait_l"])           # barbules du vent en gras (demande de l'utilisateur 01/12)
+        passes = (((bl + 2.2, st["halo"]),) if st["halo"] else ()) + ((bl, st["trait"]),)
         for lw, c in passes:
             for t in traits:
                 cv.create_line(*t, width=lw * ECH, fill=c, capstyle="round")

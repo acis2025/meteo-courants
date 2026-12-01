@@ -22,6 +22,7 @@ from typing import Callable, Optional
 from urllib.parse import urlencode
 
 import http.client
+import socket
 import ssl
 import urllib.error
 import urllib.request
@@ -135,6 +136,27 @@ def modele_vagues(max_h: int = 384, pas: int = 3, grille: str = "0p16", pas_long
 
 
 # ---------------------------------------------------------------------------
+def _ipv4_d_abord() -> None:
+    """IPv4 essayé AVANT IPv6. Avec une box dont l'IPv6 est en panne (fréquent en Tunisie), chaque essai
+    IPv6 attendait tout le délai (jusqu'à 3 min) avant de passer en IPv4 : téléchargement très lent.
+    GitHub (github.com) n'a que de l'IPv4 ; ses fichiers (objects.githubusercontent.com) ont les deux."""
+    vrai = socket.getaddrinfo
+    if getattr(vrai, "_acis_ipv4", False):
+        return
+
+    def getaddrinfo(*a, **k):
+        r = vrai(*a, **k)
+        try:
+            return sorted(r, key=lambda x: 0 if x[0] == socket.AF_INET else 1)
+        except Exception:                           # noqa: BLE001
+            return r
+    getaddrinfo._acis_ipv4 = True
+    socket.getaddrinfo = getaddrinfo
+
+
+_ipv4_d_abord()
+
+
 class ErreurReseau(Exception):
     pass
 
