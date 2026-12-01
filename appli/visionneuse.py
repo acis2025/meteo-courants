@@ -65,10 +65,10 @@ ECH_VENT_XY = [(0, "#288cff"), (3, "#00afff"), (6, "#00dce1"), (9, "#00f7b0"), (
 STYLES = {
     "xygrib": {"terre": "#c8c878", "mer": "#43c1b7", "hors": None, "cote": "#000000", "cote_l": 1.1,
                "double": False, "frontiere": "#000000", "grille": "#000000", "trait": "#000000", "halo": None,
-               "trait_l": 1.15, "barbule_l": 2.4, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
+               "trait_l": 1.15, "barbule_l": 3.3, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
     "acis": {"terre": "#3b3f5c", "mer": "#2b3358", "hors": "#1a2046", "cote": "#0a0c1e", "cote_l": 1.2,
              "double": True, "frontiere": "#c8cbe0", "grille": None, "trait": "#121a45", "halo": "#ffffff",
-             "trait_l": 1.6, "barbule_l": 2.5, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
+             "trait_l": 1.6, "barbule_l": 3.3, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
 }
 
 
@@ -2159,7 +2159,8 @@ class Visionneuse:
         cv = self.cv
         a = math.radians(de)
         ux, uy = math.sin(a), -math.cos(a)
-        L, B, E = 24 * ECH, 10 * ECH, 4.2 * ECH
+        bl = self.st.get("barbule_l", self.st["trait_l"])  # barbules en gras : plumes un peu plus espacées
+        L, B, E = 25 * ECH, 11 * ECH, max(4.2, bl + 2.4) * ECH
         px, py = -uy, ux
         fx, fy = math.cos(math.pi / 6), math.sin(math.pi / 6)
         bx, by = px * fx + ux * fy, py * fx + uy * fy
