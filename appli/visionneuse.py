@@ -58,31 +58,20 @@ COUCHES = {   # nom : (libellé, échelle, unité, graduations de la légende, �
 # « xygrib » (par défaut, demande de l'utilisateur) : comme XyGrib — terre kaki, mer turquoise, grille des degrés,
 # côtes et barbules noires, courant en bleu ; vent coloré par force Beaufort (08/12).
 # « acis » : l'ancien style sombre de la carte A.C.I.S.
-# Vent du style « xygrib » : une couleur nette par FORCE BEAUFORT (choix de l'utilisateur, 08/12) ;
-# limites au demi-nœud (16,6 nds s'affiche « 17 » : il est bien en force 5).
+# Vent du style « xygrib » : dégradé marin (choix « B » de l'utilisateur, 08/12) ; la légende écrit aussi les
+# forces Beaufort (limites au demi-nœud : 16,6 nds s'affiche « 17 », force 5).
 BEAUFORT_LIM = [0.5, 3.5, 6.5, 10.5, 16.5, 21.5, 27.5, 33.5, 40.5, 47.5, 55.5]        # F0|F1 … F10|F11
-BEAUFORT_COUL = ["#d6eefc", "#b0dcf7", "#7cc4f2", "#39b3c9", "#4cc461", "#e2e036", "#f7a42e", "#ef5b2b",
-                 "#d3243a", "#c02682", "#9040b8", "#6a2c9a"]                       # F0 … F11 et plus
 BEAUFORT_MAX = 64
-
-
-def _bandes(limites: list, couleurs: list, fin: float) -> list:
-    """Échelle en bandes de couleur unie pour palette() : deux points à chaque limite."""
-    e = [(0, couleurs[0])]
-    for lim, c_av, c_ap in zip(limites, couleurs, couleurs[1:]):
-        e += [(lim - 0.01, c_av), (lim, c_ap)]
-    return e + [(fin, couleurs[-1])]
-
-
-ECH_VENT_XY = _bandes(BEAUFORT_LIM, BEAUFORT_COUL, BEAUFORT_MAX)
+ECH_VENT_XY = [(0, "#c4e7fb"), (5, "#7cc4f2"), (9, "#39b3c9"), (14, "#4cc461"), (19, "#e2e036"), (25, "#f7a42e"),
+               (31, "#ef5b2b"), (37, "#d3243a"), (44, "#c02682"), (52, "#9040b8"), (BEAUFORT_MAX, "#6a2c9a")]
 
 STYLES = {
     "xygrib": {"terre": "#c8c878", "mer": "#43c1b7", "hors": None, "cote": "#000000", "cote_l": 1.1, "cote_couleurs_l": 2.2,
                "double": False, "frontiere": "#000000", "grille": "#000000", "trait": "#000000", "halo": None,
-               "trait_l": 1.15, "barbule_l": 2.0, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
+               "trait_l": 1.15, "barbule_l": 2.0, "chiffres_vent": ("#000000", None), "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
     "acis": {"terre": "#3b3f5c", "mer": "#2b3358", "hors": "#1a2046", "cote": "#0a0c1e", "cote_l": 1.2, "cote_couleurs_l": 2.2,
              "double": True, "frontiere": "#c8cbe0", "grille": None, "trait": "#121a45", "halo": "#ffffff",
-             "trait_l": 1.6, "barbule_l": 2.0, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
+             "trait_l": 1.6, "barbule_l": 2.0, "chiffres_vent": ("#ffffff", "#0a0e28"), "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
 }
 
 
@@ -90,7 +79,7 @@ def infos_couche(couche: str, style: str) -> tuple:
     """(libellé, échelle, unité, graduations, régulière) de la couche, selon le style de la carte."""
     if style == "xygrib" and couche in ("vent", "rafales"):
         lib, _e, unite, _g, _r = COUCHES[couche]
-        return lib, ECH_VENT_XY, unite, [0, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64], False
+        return lib, ECH_VENT_XY, unite, [0, 5, 10, 15, 20, 25, 30, 35, 40, 50, 64], False
     return COUCHES[couche]
 
 
@@ -2190,9 +2179,9 @@ class Visionneuse:
         f.insert("end", "Nouvelle lune : ", "b")
         f.insert("end", jour(nouvelle) + "\n")
 
-    def _etiquette(self, x, y, txt, couleur="#ffffff"):
-        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            self.cv.create_text(x + dx, y + dy, text=txt, fill="#0a0e28", font=("Segoe UI", 8, "bold"))
+    def _etiquette(self, x, y, txt, couleur="#ffffff", contour="#0a0e28"):
+        for dx, dy in (((-1, 0), (1, 0), (0, -1), (0, 1)) if contour else ()):
+            self.cv.create_text(x + dx, y + dy, text=txt, fill=contour, font=("Segoe UI", 8, "bold"))
         self.cv.create_text(x, y, text=txt, fill=couleur, font=("Segoe UI", 8, "bold"))
 
     def _barbule(self, x, y, de, kt):
@@ -2334,8 +2323,10 @@ class Visionneuse:
                             a = math.radians(de)
                             m = self.marge(self.k, kt)
                             txt = f"{kt:.0f}" + (f" (+{m})" if m else "")
-                            self._etiquette(x - math.sin(a) * S(12), y + math.cos(a) * S(12), txt,
-                                            "#ffd166" if m else "#ffffff")
+                            coul, contour = self.st.get("chiffres_vent", ("#ffffff", "#0a0e28"))
+                            if m:                    # vent avec marge de sécurité : en couleur d'alerte
+                                coul = "#ffd166" if contour else "#b00020"
+                            self._etiquette(x - math.sin(a) * S(12), y + math.cos(a) * S(12), txt, coul, contour)
                     elif couche in ("pluie", "nuages"):      # seulement la valeur (pas de vent par-dessus)
                         if not chiffres or not self._dans_zone(zone, la, lo_pt):
                             continue
