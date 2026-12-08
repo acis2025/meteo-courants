@@ -55,20 +55,34 @@ COUCHES = {   # nom : (libellé, échelle, unité, graduations de la légende, �
 }
 
 # ------------------------------------------------------------------ style de la carte (Paramètres → Style)
-# « xygrib » (par défaut, demande de l'utilisateur) : comme XyGrib — couleurs du vent de XyGrib (relevées sur XyGrib
-# 1.2.6, en nœuds), terre kaki, mer turquoise, grille des degrés, côtes et barbules noires fines, courant en bleu.
+# « xygrib » (par défaut, demande de l'utilisateur) : comme XyGrib — terre kaki, mer turquoise, grille des degrés,
+# côtes et barbules noires, courant en bleu ; vent coloré par force Beaufort (08/12).
 # « acis » : l'ancien style sombre de la carte A.C.I.S.
-ECH_VENT_XY = [(0, "#288cff"), (3, "#00afff"), (6, "#00dce1"), (9, "#00f7b0"), (12, "#00ea9c"), (15, "#82f059"),
-               (18, "#f0f503"), (21, "#ffed00"), (24, "#ffdb00"), (27, "#ffc700"), (30, "#ffb400"), (33, "#ff9800"),
-               (36, "#ff7e00"), (42, "#ec7814"), (48, "#e06128"), (54, "#d5453c"), (60, "#be2c50"), (66, "#aa1464"),
-               (75, "#8c328c")]
+# Vent du style « xygrib » : une couleur nette par FORCE BEAUFORT (choix de l'utilisateur, 08/12) ;
+# limites au demi-nœud (16,6 nds s'affiche « 17 » : il est bien en force 5).
+BEAUFORT_LIM = [0.5, 3.5, 6.5, 10.5, 16.5, 21.5, 27.5, 33.5, 40.5, 47.5, 55.5]        # F0|F1 … F10|F11
+BEAUFORT_COUL = ["#d6eefc", "#b0dcf7", "#7cc4f2", "#39b3c9", "#4cc461", "#e2e036", "#f7a42e", "#ef5b2b",
+                 "#d3243a", "#c02682", "#9040b8", "#6a2c9a"]                       # F0 … F11 et plus
+BEAUFORT_MAX = 64
+
+
+def _bandes(limites: list, couleurs: list, fin: float) -> list:
+    """Échelle en bandes de couleur unie pour palette() : deux points à chaque limite."""
+    e = [(0, couleurs[0])]
+    for lim, c_av, c_ap in zip(limites, couleurs, couleurs[1:]):
+        e += [(lim - 0.01, c_av), (lim, c_ap)]
+    return e + [(fin, couleurs[-1])]
+
+
+ECH_VENT_XY = _bandes(BEAUFORT_LIM, BEAUFORT_COUL, BEAUFORT_MAX)
+
 STYLES = {
-    "xygrib": {"terre": "#c8c878", "mer": "#43c1b7", "hors": None, "cote": "#000000", "cote_l": 1.1,
+    "xygrib": {"terre": "#c8c878", "mer": "#43c1b7", "hors": None, "cote": "#000000", "cote_l": 1.1, "cote_couleurs_l": 2.2,
                "double": False, "frontiere": "#000000", "grille": "#000000", "trait": "#000000", "halo": None,
-               "trait_l": 1.15, "barbule_l": 3.3, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
-    "acis": {"terre": "#3b3f5c", "mer": "#2b3358", "hors": "#1a2046", "cote": "#0a0c1e", "cote_l": 1.2,
+               "trait_l": 1.15, "barbule_l": 2.0, "courant": "#1e1ee6", "logo_trait": "#a29f52", "pas_symboles": 30},
+    "acis": {"terre": "#3b3f5c", "mer": "#2b3358", "hors": "#1a2046", "cote": "#0a0c1e", "cote_l": 1.2, "cote_couleurs_l": 2.2,
              "double": True, "frontiere": "#c8cbe0", "grille": None, "trait": "#121a45", "halo": "#ffffff",
-             "trait_l": 1.6, "barbule_l": 3.3, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
+             "trait_l": 1.6, "barbule_l": 2.0, "courant": "#121a45", "logo_trait": "#6a71a0", "pas_symboles": 58},
 }
 
 
@@ -76,7 +90,7 @@ def infos_couche(couche: str, style: str) -> tuple:
     """(libellé, échelle, unité, graduations, régulière) de la couche, selon le style de la carte."""
     if style == "xygrib" and couche in ("vent", "rafales"):
         lib, _e, unite, _g, _r = COUCHES[couche]
-        return lib, ECH_VENT_XY, unite, [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75], False
+        return lib, ECH_VENT_XY, unite, [0, 4, 7, 11, 17, 22, 28, 34, 41, 48, 56, 64], False
     return COUCHES[couche]
 
 
@@ -391,6 +405,14 @@ def dessiner_drapeau_tunisie(cv, x0: float, y0: float, larg: float, haut: float)
 
 
 # ------------------------------------------------------------------ données
+class _Melange:
+    """Champ intermédiaire entre deux heures (même grille) : a + (b - a) × f, None si l'un manque."""
+
+    def __init__(self, a, b, f: float):
+        self.lat1, self.lon1, self.dlat, self.dlon, self.ni, self.nj = a.lat1, a.lon1, a.dlat, a.dlon, a.ni, a.nj
+        self.valeurs = [None if x is None or y is None else x + (y - x) * f for x, y in zip(a.valeurs, b.valeurs)]
+
+
 class Grille:
     """Valeurs d'un champ aux nœuds (liste, None = absent) + interpolation bilinéaire rapide."""
     __slots__ = ("lat1", "lon1", "dlat", "dlon", "ni", "nj", "v")
@@ -590,14 +612,31 @@ class Donnees:
         return self.mer is None or self.mer.proche(lat, lon) is not None
 
     def _courant(self, k: int):
+        """(u, v) du courant à l'heure de l'échéance k : interpolés dans le temps entre les deux heures
+        Copernicus qui l'encadrent (toutes les 3 h ; le courant tourne avec la marée), comme l'appli téléphone."""
         if not self.courants:
             return None
+        cle = ("_courant", k)
+        if cle in self._cache:
+            return self._cache[cle]
         t = self.date(k)
-        meilleur = min(self.courants, key=lambda d: abs((d - t).total_seconds()))
-        if abs((meilleur - t).total_seconds()) > 3 * 3600:
-            return None
-        c = self.courants[meilleur]
-        return (c["UOGRD"], c["VOGRD"]) if "UOGRD" in c and "VOGRD" in c else None
+        dates = [d for d in self.courants if "UOGRD" in self.courants[d] and "VOGRD" in self.courants[d]]
+        avant = max((d for d in dates if d <= t), default=None)
+        apres = min((d for d in dates if d >= t), default=None)
+        r = None
+        if avant is not None and apres is not None and (apres - avant).total_seconds() <= 6 * 3600:
+            ca, cb = self.courants[avant], self.courants[apres]
+            if apres == avant:
+                r = (ca["UOGRD"], ca["VOGRD"])
+            else:
+                f = (t - avant).total_seconds() / (apres - avant).total_seconds()
+                r = tuple(_Melange(ca[n], cb[n], f) for n in ("UOGRD", "VOGRD"))
+        elif dates:                                # au bord de la période : l'heure la plus proche (3 h au plus)
+            proche = min(dates, key=lambda d: abs((d - t).total_seconds()))
+            if abs((proche - t).total_seconds()) <= 3 * 3600:
+                r = (self.courants[proche]["UOGRD"], self.courants[proche]["VOGRD"])
+        self._cache[cle] = r
+        return r
 
     def grille(self, couche: str, k: int):
         """Grille scalaire de la couche à l'échéance k (vent en nœuds, pluie en mm/h…), ou None."""
@@ -825,14 +864,14 @@ class _Frise:
             else:
                 txt = ""
             if txt:
-                cv.create_text((xa + xb) / 2, S(10), text=txt, fill=BLEU, font=("Segoe UI", 9, "bold"))
+                cv.create_text((xa + xb) / 2, S(10), text=txt, fill=BLEU, font=("Segoe UI", 10, "bold"))
             pas = 6 if largeur >= S(110) else (12 if largeur >= S(60) else 0)
             if pas:
                 for h in range(pas, 24, pas):
                     t = jour + dt.timedelta(hours=h)
                     if t0 <= t <= t1:
                         x = self._x(t, t0, t1)
-                        cv.create_text(x, S(41), text=f"{h:02d}h", fill="#6b7290", font=("Segoe UI", 7))
+                        cv.create_text(x, S(41), text=f"{h:02d}h", fill="#4a5170", font=("Segoe UI", 8, "bold"))
             jour, n = fin, n + 1
         # un petit trait par prévision disponible
         for t in heures:
@@ -995,7 +1034,7 @@ class Visionneuse:
         bas.pack(side="bottom", fill="x")
         ligne = tk.Frame(bas, bg="#eef0f6")
         ligne.pack(fill="x", padx=6, pady=(4, 0))
-        self.lbl_date = tk.Label(ligne, text="", font=("Segoe UI", 11, "bold"), fg=BLEU, bg="#eef0f6", width=24, anchor="w")
+        self.lbl_date = tk.Label(ligne, text="", font=("Segoe UI", 14, "bold"), fg=BLEU, bg="#eef0f6", width=22, anchor="w")
         self.lbl_date.pack(side="left", padx=8)
         self.curseur = _Frise(ligne, self)          # frise du temps : jours et heures, comme XyGrib
         self.curseur.pack(side="left", fill="x", expand=True)
@@ -1093,6 +1132,8 @@ class Visionneuse:
         self.fiche.tag_configure("m", font=("Segoe UI", 11, "bold"), foreground="#c0392b")
         self.fiche.tag_configure("g", foreground="#6b7290", font=("Segoe UI", 9))
         self.fiche.tag_configure("d", foreground=BLEU, font=("Segoe UI", 9))
+        self.fiche.tag_configure("h", font=("Segoe UI", 16, "bold"), foreground=BLEU, background="#ffe08a",
+                                 spacing1=4, spacing3=2)
         self.fiche.tag_configure("s", spacing1=6)                  # petit espace avant une rubrique
         self.cv = tk.Canvas(centre, bg="#1a2046", highlightthickness=0, cursor="crosshair")
         self.cv.pack(side="left", fill="both", expand=True)
@@ -1750,36 +1791,35 @@ class Visionneuse:
                     pts += (x, y)
                 if len(pts) >= 6:
                     cv.create_polygon(pts, fill=st["terre"], outline="", width=0)
-            for trait in self._traits_cote():          # côtes (sans les bords de découpage de la carte)
-                pts = []
-                for la, lo in trait:
-                    pts += self.xy(la, lo)
-                if len(pts) >= 4:
-                    cv.create_line(pts, fill=st["cote"], width=st["cote_l"] * ECH, joinstyle="round")
-        else:
-            for trait in self._traits_cote():          # vraies côtes seulement (sans les bords de découpage)
-                pts = []
-                for la, lo in trait:
-                    pts += self.xy(la, lo)
-                if len(pts) >= 4:
-                    if st["double"]:
-                        cv.create_line(pts, fill="#0a0c1e", width=3.2 * ECH, joinstyle="round")
-                        cv.create_line(pts, fill="#f2f4fb", width=1.3 * ECH, joinstyle="round")
-                    else:                              # style XyGrib : trait noir fin
-                        cv.create_line(pts, fill=st["cote"], width=st["cote_l"] * ECH, joinstyle="round")
+        if st["grille"]:                             # grille des degrés SOUS les côtes et les frontières
+            self._grille(st["grille"])
+        # côtes et frontières PAR-DESSUS les couleurs (vent, pluie…) et la grille : toujours visibles (08/12)
+        for trait in self._traits_cote():            # vraies côtes seulement (sans les bords de découpage)
+            pts = []
+            for la, lo in trait:
+                pts += self.xy(la, lo)
+            if len(pts) < 4:
+                continue
+            if remplir:
+                cv.create_line(pts, fill=st["cote"], width=st["cote_l"] * ECH, joinstyle="round")
+            elif st["double"]:
+                cv.create_line(pts, fill="#0a0c1e", width=3.2 * ECH, joinstyle="round")
+                cv.create_line(pts, fill="#f2f4fb", width=1.3 * ECH, joinstyle="round")
+            else:                                    # style XyGrib sur les couleurs : trait noir bien marqué
+                cv.create_line(pts, fill=st["cote"], width=st["cote_couleurs_l"] * ECH, joinstyle="round")
         for ligne in self.frontieres:
             pts = []
             for la, lo in ligne:
                 pts += self.xy(la, lo)
-            if len(pts) >= 4:
-                if not st["double"]:                   # style XyGrib : frontières en trait noir fin
-                    cv.create_line(pts, fill=st["frontiere"], width=1 * ECH)
-                    continue
-                if not remplir:
-                    cv.create_line(pts, fill="#0a0c1e", width=2.6 * ECH)
-                cv.create_line(pts, fill="#c8cbe0" if remplir else "#ffffff", dash=(5, 4), width=1 * ECH)
-        if st["grille"]:
-            self._grille(st["grille"])
+            if len(pts) < 4:
+                continue
+            if not st["double"]:                     # style XyGrib : frontières en tirets noirs
+                cv.create_line(pts, fill=st["frontiere"], width=(1 if remplir else 1.7) * ECH,
+                               dash=None if remplir else (6, 3))
+                continue
+            if not remplir:
+                cv.create_line(pts, fill="#0a0c1e", width=2.6 * ECH)
+            cv.create_line(pts, fill="#c8cbe0" if remplir else "#ffffff", dash=(5, 4), width=1 * ECH)
         if remplir:
             self._filigrane()
         if not rapide:
@@ -2159,8 +2199,8 @@ class Visionneuse:
         cv = self.cv
         a = math.radians(de)
         ux, uy = math.sin(a), -math.cos(a)
-        bl = self.st.get("barbule_l", self.st["trait_l"])  # barbules en gras : plumes un peu plus espacées
-        L, B, E = 25 * ECH, 11 * ECH, max(4.2, bl + 2.4) * ECH
+        bl = self.st.get("barbule_l", self.st["trait_l"])  # épaisseur des barbules (voir STYLES)
+        L, B, E = 24 * ECH, 10 * ECH, max(4.2, bl + 2.4) * ECH
         px, py = -uy, ux
         fx, fy = math.cos(math.pi / 6), math.sin(math.pi / 6)
         bx, by = px * fx + ux * fy, py * fx + uy * fy
@@ -2190,7 +2230,7 @@ class Visionneuse:
             ax, ay = pied(d)
             traits.append((ax, ay, ax + bx * B / 2, ay + by * B / 2))
         st = self.st
-        bl = st.get("barbule_l", st["trait_l"])           # barbules du vent en gras (demande de l'utilisateur 01/12)
+        bl = st.get("barbule_l", st["trait_l"])           # barbules : ni trop fines (01/12) ni grasses (08/12)
         passes = (((bl + 2.2, st["halo"]),) if st["halo"] else ()) + ((bl, st["trait"]),)
         for lw, c in passes:
             for t in traits:
@@ -2423,6 +2463,13 @@ class Visionneuse:
             else:
                 pos = v / vmax
             lg.create_text(x0 + pos * larg, S(22), text=f"{v:g}", font=("Segoe UI", 8), fill="#333")
+        if ech is ECH_VENT_XY:                       # forces Beaufort écrites dans leurs bandes : F4, F5…
+            bornes = [0] + BEAUFORT_LIM + [BEAUFORT_MAX]
+            for f in range(len(bornes) - 1):
+                xa, xb = x0 + bornes[f] / vmax * larg, x0 + bornes[f + 1] / vmax * larg
+                if xb - xa >= S(20):
+                    lg.create_text((xa + xb) / 2, S(8), text=f"F{f}", font=("Segoe UI", 7, "bold"),
+                                   fill="white" if f >= 8 else BLEU)
         lg.create_text(x0 + larg + S(8), S(10), text=unite, anchor="w", font=("Segoe UI", 9), fill="#333")
 
     def _fiche_maree_astres(self, f, la: float, lo: float) -> None:
@@ -2520,9 +2567,10 @@ class Visionneuse:
             la, lo = point
             f.insert("end", position(la, lo) + "\n", "b")
             run = self.d.run + TUNISIE
-            if not self.d.vide:
-                f.insert("end", f"Prévue pour {JOURS[t.weekday()]} {t:%d/%m} {t:%H}h · fichier NOAA du "
-                                f"{run:%d/%m} {run:%H}h\n", "d")
+            if not self.d.vide:                       # date et heure montrées : en grand (demande 08/12)
+                f.insert("end", f" {JOURS[t.weekday()]} {t:%d/%m} · {t:%H}h ", "h")
+                f.insert("end", "\n")
+                f.insert("end", f"fichier NOAA du {run:%d/%m} {run:%H}h\n", "d")
             v = self.d.fiche(self.k, la, lo)
             if "vent" in v:
                 kt, de = v["vent"]
