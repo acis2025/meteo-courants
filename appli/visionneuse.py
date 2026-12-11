@@ -1023,7 +1023,7 @@ class Visionneuse:
         bas.pack(side="bottom", fill="x")
         ligne = tk.Frame(bas, bg="#eef0f6")
         ligne.pack(fill="x", padx=6, pady=(4, 0))
-        self.lbl_date = tk.Label(ligne, text="", font=("Segoe UI", 14, "bold"), fg=BLEU, bg="#eef0f6", width=22, anchor="w")
+        self.lbl_date = tk.Label(ligne, text="", font=("Segoe UI", 14, "bold"), fg=BLEU, bg="#eef0f6", width=19, anchor="w")
         self.lbl_date.pack(side="left", padx=8)
         self.curseur = _Frise(ligne, self)          # frise du temps : jours et heures, comme XyGrib
         self.curseur.pack(side="left", fill="x", expand=True)
@@ -2478,8 +2478,8 @@ class Visionneuse:
                                  else "Aucun fichier météo", fg="#ff8a80" if suspendu else "#ffd166")
             return
         t = self.d.date(self.k) + TUNISIE
-        u = self.d.date(self.k)                      # + l'heure UTC : celle de XyGrib (décalage d'1 h, 11/12)
-        self.lbl_date.config(text=f"{JOURS[t.weekday()]} {t:%d/%m %H}h (Tunisie)\n= {u:%H}h UTC (XyGrib)")
+        # une seule ligne, heure de Tunisie seulement (l'utilisateur a fait retirer l'heure UTC de XyGrib, 11/12 19:19)
+        self.lbl_date.config(text=f"{JOURS[t.weekday()]} {t:%d/%m %H}h")
         h = self.maintenant()
         age = (h - self.d.run).total_seconds() / 3600 if h else -1
         run = (self.d.run + TUNISIE).strftime("%d/%m %Hh")
@@ -2633,7 +2633,7 @@ class Visionneuse:
             run = self.d.run + TUNISIE
             if not self.d.vide:                       # date et heure montrées : en grand (demande 08/12)
                 f.insert("end", f" {JOURS[t.weekday()]} {t:%d/%m} · {t:%H}h ", "h")
-                f.insert("end", f"  = {self.d.date(self.k):%H}h UTC (XyGrib)\n", "d")
+                f.insert("end", "\n")
                 f.insert("end", f"prévision du {run:%d/%m} {run:%H}h\n", "d")
             perimee = self.perimee()
             v = {} if perimee else self.d.fiche(self.k, la, lo)
