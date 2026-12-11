@@ -3,7 +3,9 @@
 Décisions de l'utilisateur (11/12/2026) :
 - compte Google Play Console **personnel** « A.C.I.S Marine » (créé le 11/12) → test fermé obligatoire :
   **12 testeurs inscrits pendant 14 jours de suite** avant de pouvoir publier ;
-- **nouvelle clé de signature autorisée, pour le Play Store SEULEMENT** (`admin\cle_play.jks`) ;
+- **une seule clé de signature Play** : `admin\cle_publication_play.jks`, celle que `build_android_aab.bat` a
+  déjà créée le 21/11 (dépôt `partage-apk-play-pub`) ; `creer_cle_play.bat` ne la crée que si elle n'existe pas ;
+  `build_play.bat` reprend son alias dans `build_android_aab.bat` ;
 - **on garde les deux** : l'APK actuel (avec ses mises à jour en ligne) pour les clients déjà installés,
   la version Play pour les nouveaux.
 
@@ -23,7 +25,7 @@ reçoit un nouveau code (identifiant d'installation différent).
 
 ## Fabrication (PC ACIS ou HP, là où `build_android.bat` fonctionne)
 1. `git pull` dans `Documents\GitHub\meteo-courants`.
-2. **Une seule fois** : `android_play\creer_cle_play.bat` → `admin\cle_play.jks`. L'UTILISATEUR choisit et tape
+2. **Seulement si `admin\cle_publication_play.jks` n'existe pas** : `android_play\creer_cle_play.bat`. L'UTILISATEUR choisit et tape
    le mot de passe (jamais Claude). Copier aussitôt la clé sur clé USB. Jamais sur GitHub ni chez un client.
 3. `android_play\build_play.bat` → `MeteoMarineTN\PLAY\MeteoMarineTN_Play.aab` (mot de passe demandé à la signature).
 4. Play Console → **Tests → Test fermé** → créer une version → envoyer le `.aab`.
@@ -32,7 +34,12 @@ reçoit un nouveau code (identifiant d'installation différent).
 5. Vérifier dans Play Console (Explorateur d'app bundle) : cible API 36, **pages mémoire de 16 Ko** OK.
    Si 16 Ko n'est pas pris en charge, mettre Briefcase à jour et refabriquer.
 
+**Ne plus utiliser `build_android_aab.bat` pour Google Play** : sa version garde les mises à jour en ligne du
+programme (interdit sur Google Play) et n'a pas le mode démonstration. `build_play.bat` le remplace.
+
 ## Fiche Play Store (à copier dans Play Console)
+Textes complets FR / AR / EN, icône 512, bannières 1024 × 500, cadres des captures : dépôt `partage-apk-play-pub`
+(`fiche-google-play/`, `visuels/`), préparés le 21/11. Résumé :
 - **Nom** : Météo Marine Tunisie
 - **Description courte** (80 caractères max.) :
   Vent, vagues, courants et marée sur toutes les côtes tunisiennes et au large.

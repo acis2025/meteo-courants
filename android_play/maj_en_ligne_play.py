@@ -12,11 +12,9 @@ L'APK installé hors Play Store garde le vrai maj_en_ligne.py et ses mises à jo
 from __future__ import annotations
 
 import os
-import ssl
 import sys
 import threading
 import time
-import urllib.error
 import urllib.request
 from typing import Optional
 
@@ -85,14 +83,9 @@ def lancer_en_fond(dossier: Optional[str] = None, log=None) -> threading.Thread:
 
 
 def _lire(url: str, timeout: float = 30) -> bytes:
-    """Lecture d'un fichier de DONNÉES (liste des codes bloqués, signée et vérifiée par licence.py)."""
+    """Lecture d'un fichier de DONNÉES (liste des codes bloqués, signée et vérifiée par licence.py).
+    Version Play : certificat HTTPS toujours vérifié (pas de repli sans vérification)."""
     req = urllib.request.Request(url + ("&" if "?" in url else "?") + f"t={int(time.time() // 60)}",
                                  headers={"User-Agent": "MeteoMarineTN"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.read()
-    except (ssl.SSLError, urllib.error.URLError) as e:
-        if "CERTIFICATE" not in str(e).upper():
-            raise
-        with urllib.request.urlopen(req, timeout=timeout, context=ssl._create_unverified_context()) as r:
-            return r.read()
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()

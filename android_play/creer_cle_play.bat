@@ -12,7 +12,10 @@ if not exist "%PROJET%\android\preparer_android.py" (
   echo ERREUR : projet MeteoMarineTN introuvable : %PROJET%
   pause & exit /b 1
 )
-set "CLE=%PROJET%\admin\cle_play.jks"
+rem --- UNE SEULE cle Play : celle deja creee par build_android_aab.bat (21/11) si elle existe
+set "CLE=%PROJET%\admin\cle_publication_play.jks"
+set "ALIAS=acis-play"
+if exist "%CLE%" if exist "%PROJET%\build_android_aab.bat" for /f "usebackq delims=" %%a in (`powershell -NoProfile -Command "$m = Select-String -Path '%PROJET%\build_android_aab.bat' -Pattern '-alias\s+\x22?([A-Za-z0-9_.-]+)' | Select-Object -First 1; if ($m) { $m.Matches[0].Groups[1].Value }"`) do set "ALIAS=%%a"
 rem --- outils Java (keytool, jarsigner) : JAVA_HOME, sinon le Java installe par Briefcase, sinon le PATH
 set "JBIN="
 if defined JAVA_HOME if exist "%JAVA_HOME%\bin\jarsigner.exe" set "JBIN=%JAVA_HOME%\bin"
@@ -43,7 +46,7 @@ echo.
 echo Choisissez un MOT DE PASSE (au moins 8 caracteres) et notez-le en lieu sur.
 echo Il sera demande a chaque envoi sur Google Play. Ne l'envoyez a personne.
 echo.
-"%JBIN%keytool.exe" -genkeypair -v -keystore "%CLE%" -storetype PKCS12 -alias acis-play -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=A.C.I.S Marine, OU=Meteo Marine, O=A.C.I.S Marine, L=Sfax, C=TN"
+"%JBIN%keytool.exe" -genkeypair -v -keystore "%CLE%" -storetype PKCS12 -alias "%ALIAS%" -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=A.C.I.S Marine, OU=Meteo Marine, O=A.C.I.S Marine, L=Sfax, C=TN"
 if not exist "%CLE%" (
   echo ERREUR : la cle n'a pas ete creee.
   pause & exit /b 1

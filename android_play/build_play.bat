@@ -12,7 +12,10 @@ if not exist "%PROJET%\android\preparer_android.py" (
   echo ERREUR : projet MeteoMarineTN introuvable : %PROJET%
   pause & exit /b 1
 )
-set "CLE=%PROJET%\admin\cle_play.jks"
+rem --- UNE SEULE cle Play : celle deja creee par build_android_aab.bat (21/11) si elle existe
+set "CLE=%PROJET%\admin\cle_publication_play.jks"
+set "ALIAS=acis-play"
+if exist "%CLE%" if exist "%PROJET%\build_android_aab.bat" for /f "usebackq delims=" %%a in (`powershell -NoProfile -Command "$m = Select-String -Path '%PROJET%\build_android_aab.bat' -Pattern '-alias\s+\x22?([A-Za-z0-9_.-]+)' | Select-Object -First 1; if ($m) { $m.Matches[0].Groups[1].Value }"`) do set "ALIAS=%%a"
 rem --- outils Java (keytool, jarsigner) : JAVA_HOME, sinon le Java installe par Briefcase, sinon le PATH
 set "JBIN="
 if defined JAVA_HOME if exist "%JAVA_HOME%\bin\jarsigner.exe" set "JBIN=%JAVA_HOME%\bin"
@@ -62,7 +65,7 @@ if not defined JBIN (
 )
 echo.
 echo Signature avec la cle Play : tapez le MOT DE PASSE de la cle quand il est demande.
-"%JBIN%jarsigner.exe" -sigalg SHA256withRSA -digestalg SHA-256 -keystore "%CLE%" "%AAB%" acis-play || (echo ERREUR signature & popd & pause & exit /b 1)
+"%JBIN%jarsigner.exe" -sigalg SHA256withRSA -digestalg SHA-256 -keystore "%CLE%" "%AAB%" "%ALIAS%" || (echo ERREUR signature & popd & pause & exit /b 1)
 "%JBIN%jarsigner.exe" -verify "%AAB%" >nul || (echo ERREUR : signature non valide & popd & pause & exit /b 1)
 popd
 if not exist "%PROJET%\PLAY" mkdir "%PROJET%\PLAY"
