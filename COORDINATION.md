@@ -37,7 +37,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 - [x] **Blocage des codes — chaîne complète en service** (28/11) : générateurs → dépôt public `acis2025/acis-bloques` (`bloques.txt`, empreintes seulement) → robot `bloques.yml` + `publier_bloques.py` sur `main` (toutes les 10 min : copie fraîche, nettoyage, signature MAJ_CLE, release `appli`) → programmes (code de `carte-acis-pc`, actif à la publication). La clé « ACIS generateurs » a accès à `acis-clients` + `acis-bloques` SEULEMENT (jamais `meteo-courants`). Ne plus rien mettre de « bloques » dans `publier_appli.py`/`appli.yml`.
 - [x] Robot « Codes bloqués » déclenché à chaque écriture dans acis-bloques (20-40 s), fait le 30/11. Refaire la clé `ROBOT_DECLENCHEUR` avant le 29/11/2027.
 - [x] **Branche `icon-eu-11-12`** fusionnée dans `main` et publiée le 11/12 (accord de l'utilisateur : « ok »).
-- [ ] Vérifier le **premier passage de « Courants Tunisie »** avec la zone 16°E (17:40 UTC) : fichier publié, taille, flèches autour de Malte. Surveiller aussi la durée de « Meteo Tunisie » (≈ 360 fichiers DWD par run ICON-EU).
+- [ ] Vérifier le **premier passage de « Courants Tunisie »** avec la zone 16°E (17:40 UTC) : fichier publié, taille, flèches autour de Malte. « Meteo Tunisie » VÉRIFIÉ le 11/12 (run 06h, publié 11:23 UTC) : 8 min, vent ICON-EU sur les heures 0 → 120, GFS au-delà, valeurs = ICON-EU (Open-Meteo), Tunisie_1h 4,7 → 5,0 Mo.
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
