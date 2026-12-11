@@ -8,6 +8,8 @@ Crée <projet>/android_play_build/ : copie de android/ avec
      ne reçoit pas les mises à jour en ligne, elle doit partir avec la dernière version ;
   2. maj_en_ligne.py remplacé par maj_en_ligne_play.py (aucun code téléchargé : règle de Google Play) ;
   3. aucun texte qui pousse à payer en dehors de l'appli (règle de paiement de Google Play) ;
+  3 bis. un MODE DÉMONSTRATION sans code (vent des 24 premières heures) pour les contrôleurs de Google
+     et les testeurs (demo_play.py) ;
   4. pyproject.toml : identifiant tn.acismarine.play.meteomarinetn (différent de l'APK : les deux appli
      peuvent être installées en même temps, sans conflit de signature) et cible Android 16 (API 36).
 Décisions de l'utilisateur du 11/12/2026 : clé de signature Play autorisée (Play seulement), garder l'APK
@@ -70,6 +72,18 @@ def main() -> None:
     # 2) aucune mise à jour en ligne du programme
     shutil.copy2(os.path.join(ICI, "maj_en_ligne_play.py"), os.path.join(MOTEUR, "maj_en_ligne.py"))
     print("maj_en_ligne.py : version Play (aucun code téléchargé)")
+
+    # 2 bis) mode démonstration sans code (24 h de vent) : app.py l'installe avant de démarrer le serveur
+    shutil.copy2(os.path.join(ICI, "demo_play.py"), os.path.join(PAQUET, "demo_play.py"))
+    app = os.path.join(PAQUET, "app.py")
+    t = open(app, encoding="utf-8").read()
+    t, n = re.subn(r"(?m)^(\s*)from meteomarinetn import serveur\s*$",
+                   lambda m: m.group(0) + "\n" + m.group(1) + "from meteomarinetn import demo_play   # version Play"
+                   + "\n" + m.group(1) + "demo_play.installer(serveur)", t, count=1)
+    if n != 1:
+        erreur("app.py : ligne « from meteomarinetn import serveur » introuvable (mode démonstration)")
+    open(app, "w", encoding="utf-8").write(t)
+    print("Mode démonstration installé (sans code : vent des 24 premières heures)")
 
     # 3) textes
     for rel, ancien, nouveau in TEXTES:

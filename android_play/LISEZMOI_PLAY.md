@@ -64,11 +64,24 @@ reçoit un nouveau code (identifiant d'installation différent).
 - **Public cible** : 18 ans et plus. **Appli d'actualités** : non. **Appli gouvernementale** : non.
 - **Fonctionnalités financières, santé** : non.
 
-## À décider (utilisateur)
-1. **Accès des testeurs de Google** : un code est lié à UN téléphone ; celui du testeur de Google est inconnu
-   d'avance. Proposition : un **mode démonstration** dans la version Play (sans code : 24 premières heures,
-   vent seulement), qui sert aussi aux 12 testeurs. Sinon, risque de refus « impossible d'accéder à l'appli ».
-2. **Mise en ligne de la politique de confidentialité** : par exemple GitHub Pages
-   (`https://acis2025.github.io/meteo-courants/confidentialite.html`) ou le site d'A.C.I.S s'il existe.
+## Décidé le 11/12 (« Oui » de l'utilisateur, 21:54)
+1. **Mode démonstration** (`demo_play.py`, version Play seulement) : sans code valable, la carte montre le vent
+   des 24 premières heures (téléchargement réduit à 2 jours), avec un bandeau « Démonstration … toutes les
+   prévisions avec un code d'activation (⚙ Paramètres) ». Le vrai contrôle du code ne change pas ; un code
+   suspendu ou expiré retombe en démonstration. Après activation : téléchargement complet tout de suite.
+   Testé ici : sans code → 9 échéances (24 h au pas de 3 h), vent seulement, aucune erreur dans la page.
+   Dans Play Console, « Accès à l'application » : « L'appli s'ouvre en démonstration sans identifiant ;
+   l'abonnement complet se fait avec un code d'activation lié au téléphone. »
+2. **Politique de confidentialité** publiée par GitHub Pages depuis `docs/` :
+   `https://acis2025.github.io/meteo-courants/confidentialite.html`
+   (à activer une fois par l'utilisateur : GitHub → dépôt meteo-courants → Settings → Pages →
+   « Deploy from a branch », branche `main`, dossier `/docs` → Save).
 3. **Les 12 testeurs** : 12 adresses Gmail (clients, proches) qui s'inscrivent au test fermé et gardent l'appli
-   installée 14 jours de suite.
+   installée 14 jours de suite (en démonstration, ou avec un code d'essai).
+
+## Vente et activation (comme aujourd'hui)
+- Le client installe l'appli **gratuite** depuis le Play Store ; elle s'ouvre en démonstration.
+- Il donne à A.C.I.S l'**identifiant de l'appareil** (⚙ Paramètres) ; A.C.I.S fait le code avec le générateur.
+- Paiement **en dehors de l'appli** (magasin, virement, espèces…) : rien pour Google. Dans l'appli et sur la fiche
+  Play Store : ni prix, ni bouton « acheter », ni lien de paiement. En dehors (WhatsApp, Facebook, affiches),
+  les prix et offres sont libres.
