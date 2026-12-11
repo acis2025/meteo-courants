@@ -1066,7 +1066,7 @@ class Visionneuse:
         tk.Label(droite, text="A.C.I.S Marine\nSfax 22 633 254 · Kélibia 94 596 447",
                  bg=BLEU, fg="white", font=("Segoe UI", 9, "bold"), justify="center",
                  pady=5).pack(side="bottom", fill="x")
-        tk.Label(droite, text="NOAA GFS · GFS-Wave · Copernicus Marine",
+        tk.Label(droite, text="DWD ICON-EU · NOAA GFS · GFS-Wave · Copernicus Marine",   # DWD : licence CC BY 4.0
                  bg="#f7f8fc", fg="#6b7290", font=("Segoe UI", 7), wraplength=S(355),
                  justify="center").pack(side="bottom", fill="x", pady=(2, 3))
         cmd = tk.Frame(droite, bg="#f7f8fc")
@@ -1752,6 +1752,69 @@ class Visionneuse:
         self._img, self._img_cle = img, cle
         return img
 
+    # Prévision trop vieille pour être montrée (11/12 : abonnement expiré -> plus de téléchargement, la carte
+    # montrait encore le vent prévu 10 jours plus tôt et l'utilisateur l'a pris pour la météo du jour)
+    PERIMEE_H = 48                               # au-delà : plus de vent, de vagues… sur la carte, un grand message
+
+    def perimee(self):
+        """None si la prévision est utilisable ; sinon (âge en heures, texte de la raison).
+        Périmée = reçue il y a plus de PERIMEE_H heures, ou ne couvre plus l'heure actuelle. Heure Internet
+        inconnue : on ne juge pas (on montre)."""
+        if self.d.vide:
+            return None
+        h = self.maintenant()
+        if h is None:
+            return None
+        age = (h - self.d.run).total_seconds() / 3600
+        fin = self.d.date(len(self.d.echeances) - 1)
+        if h > fin + dt.timedelta(hours=3):
+            return age, "elle ne couvre plus aujourd'hui"
+        if age > self.PERIMEE_H:
+            return age, f"elle a plus de {self.PERIMEE_H} heures"
+        return None
+
+    def _texte_abonnement(self) -> str:
+        """« Abonnement à renouveler » / « Abonnement suspendu »… si l'abonnement empêche de télécharger, sinon ""."""
+        try:
+            titre = self.hote["abonnement"]()[0] if self.hote and "abonnement" in self.hote else ""
+        except Exception:                            # noqa: BLE001
+            return ""
+        return titre if titre.startswith("Abonnement ") else ""
+
+    def _message_perimee(self, p) -> None:
+        """Grand cadre au milieu de la carte : prévisions périmées, à retélécharger."""
+        cv = self.cv
+        age, raison = p
+        run = (self.d.run + TUNISIE).strftime("%d/%m à %Hh")
+        jours = age / 24
+        quand = f"il y a {jours:.0f} jours" if jours >= 2 else f"il y a {age:.0f} heures"
+        abo = self._texte_abonnement()
+        lignes = [("PRÉVISIONS PÉRIMÉES", ("Segoe UI", 22, "bold"), "#b00020"),
+                  (f"Prévision du {run} ({quand}) : {raison}.", ("Segoe UI", 12, "bold"), "#1a1a1a"),
+                  ("Le vent et les vagues ne sont plus affichés : ils seraient faux.", ("Segoe UI", 12), "#1a1a1a")]
+        if abo:
+            lignes.append((f"{abo} : cliquez en haut à droite, puis « Télécharger ».", ("Segoe UI", 13, "bold"),
+                           "#b00020"))
+        else:
+            lignes.append(("Cliquez sur « Télécharger » pour avoir les prévisions du jour.", ("Segoe UI", 13, "bold"),
+                           "#b00020"))
+        ids, y = [], 0
+        for txt, police, coul in lignes:
+            i = cv.create_text(self.W / 2, y, text=txt, font=police, fill=coul, anchor="n",
+                               width=max(200, self.W - S(80)), justify="center")
+            x0, y0, x1, y1 = cv.bbox(i)
+            y = y1 + S(8)
+            ids.append(i)
+        haut = y - S(8)
+        dy = self.H / 2 - haut / 2
+        for i in ids:
+            cv.move(i, 0, dy)
+        x0 = min(cv.bbox(i)[0] for i in ids) - S(24)
+        x1 = max(cv.bbox(i)[2] for i in ids) + S(24)
+        fond = cv.create_rectangle(x0, dy - S(18), x1, dy + haut + S(18), fill="#fff8e1", outline="#b00020",
+                                   width=3 * ECH)
+        cv.tag_lower(fond, ids[0])
+
     def dessiner(self, rapide: bool = False):
         cv = self.cv
         cv.delete("all")
@@ -1760,6 +1823,9 @@ class Visionneuse:
         if cv.cget("bg") != fond_cv:
             cv.configure(bg=fond_cv)
         couche = self.couche.get()
+        perimee = self.perimee()
+        if perimee:                                  # carte seule (côtes, villes) + grand message
+            couche = "carte"
         if couche != "carte" and self.d.grille(couche, self.k) is None and couche != "vent":
             couche = "vent"
         zone = self.zone_de(couche)
@@ -1812,7 +1878,8 @@ class Visionneuse:
         if remplir:
             self._filigrane()
         if not rapide:
-            self._symboles(couche)
+            if not perimee:                          # périmée : pas non plus les vieilles flèches du courant
+                self._symboles(couche)
             if self.villes_on.get():
                 self._villes()
         if self.repere:
@@ -1821,6 +1888,8 @@ class Visionneuse:
                 for a, b in ((0, -1), (0, 1), (-1, 0), (1, 0)):
                     cv.create_line(x + a * S(5), y + b * S(5), x + a * S(13), y + b * S(13), width=lw * ECH, fill=c)
         self._dessiner_lune()
+        if perimee:
+            self._message_perimee(perimee)
         self._entete(couche)
         self._legende(couche)
 
@@ -2409,16 +2478,20 @@ class Visionneuse:
                                  else "Aucun fichier météo", fg="#ff8a80" if suspendu else "#ffd166")
             return
         t = self.d.date(self.k) + TUNISIE
-        self.lbl_date.config(text=f"{JOURS[t.weekday()]} {t:%d/%m %H}h (Tunisie)")
+        u = self.d.date(self.k)                      # + l'heure UTC : celle de XyGrib (décalage d'1 h, 11/12)
+        self.lbl_date.config(text=f"{JOURS[t.weekday()]} {t:%d/%m %H}h (Tunisie)\n= {u:%H}h UTC (XyGrib)")
         h = self.maintenant()
         age = (h - self.d.run).total_seconds() / 3600 if h else -1
         run = (self.d.run + TUNISIE).strftime("%d/%m %Hh")
         lead = self.d.echeances[self.k]
-        txt = f"Prévision NOAA du {run} (Tunisie) · échéance +{lead:.0f} h"
+        txt = f"Prévision du {run} (Tunisie) · échéance +{lead:.0f} h"   # vent ICON-EU puis GFS : plus seulement NOAA
         if 0 <= age < 100:
             txt += f" · reçue il y a {age:.0f} h"
-        self.lbl_info.config(text=txt + (" · ANCIENNE : retéléchargez" if age >= 18 else ""),
-                             fg="#ff8a80" if age >= 18 else "#7CFC9A")
+        if self.perimee():
+            txt += " · PÉRIMÉE : plus affichée — " + (self._texte_abonnement() or "cliquez sur « Télécharger »")
+        elif age >= 18:
+            txt += " · ANCIENNE : retéléchargez"
+        self.lbl_info.config(text=txt, fg="#ff8a80" if age >= 18 else "#7CFC9A")
         m = self.marges.get(int(lead // 24), 0)
         if self.marges:
             self.texte_marge = f"Marge de sécurité sur les vents forts ({'+' + str(m) + ' nd' if m else 'aucune'} à ce jour)"
@@ -2560,9 +2633,15 @@ class Visionneuse:
             run = self.d.run + TUNISIE
             if not self.d.vide:                       # date et heure montrées : en grand (demande 08/12)
                 f.insert("end", f" {JOURS[t.weekday()]} {t:%d/%m} · {t:%H}h ", "h")
-                f.insert("end", "\n")
-                f.insert("end", f"fichier NOAA du {run:%d/%m} {run:%H}h\n", "d")
-            v = self.d.fiche(self.k, la, lo)
+                f.insert("end", f"  = {self.d.date(self.k):%H}h UTC (XyGrib)\n", "d")
+                f.insert("end", f"prévision du {run:%d/%m} {run:%H}h\n", "d")
+            perimee = self.perimee()
+            v = {} if perimee else self.d.fiche(self.k, la, lo)
+            if perimee:                               # pas de vieux vent présenté comme valable (11/12)
+                f.insert("end", "PRÉVISIONS PÉRIMÉES\n", ("b", "m"))
+                abo = self._texte_abonnement()
+                f.insert("end", (abo + " : renouvelez-le, puis « Télécharger ».\n") if abo
+                         else "Cliquez sur « Télécharger ».\n", "s")
             if "vent" in v:
                 kt, de = v["vent"]
                 f.insert("end", "Vent : ", ("b", "s"))
@@ -2588,7 +2667,7 @@ class Visionneuse:
                 if "nuages" in v:
                     txt += f" · nuages {v['nuages']:.0f} %"
                 f.insert("end", txt + "\n")
-            if not v:
+            if not v and not perimee:
                 f.insert("end", "Pas encore de météo : cliquez sur « Télécharger ».\n" if self.d.vide
                          else "Hors de la zone téléchargée.\n", "s")
             self._fiche_maree_astres(f, la, lo)

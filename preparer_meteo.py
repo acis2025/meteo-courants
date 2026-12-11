@@ -1,5 +1,6 @@
 """
 Robot météo — A.C.I.S Marine / Météo Marine Tunisie.
+Depuis le 11/12/2026 : vent et rafales des 5 premiers jours = ICON-EU (DWD, voir preparer_icon.py), GFS au-delà.
 Vérifie toutes les heures si NOAA a publié un nouveau run GFS (toutes les 6 h) et le prend aussitôt, télécharge chez NOAA vent + rafales + vagues sur la zone Tunisie
 (16 jours, pas 1 h pendant 5 jours puis 3 h) et publie deux fichiers :
   Tunisie_1h.grb2 : complet (1 h puis 3 h)
@@ -106,6 +107,14 @@ def main():
         open(os.path.join(dossier, "rien_a_faire"), "w").close()
         return
     f1 = tel.telecharger(vent, os.path.join(dossier, "vent.grb2"), run=run)
+    try:                                             # vent des 5 premiers jours : ICON-EU (DWD), plus juste (11/12)
+        import preparer_icon
+        brut_vent = open(f1, "rb").read()
+        icon = preparer_icon.messages_icon(run, preparer_icon.grille_du_vent(brut_vent))
+        open(f1, "wb").write(preparer_icon.remplacer_vent(brut_vent, icon))
+        print("Vent des 5 premiers jours : ICON-EU ; au-delà : GFS")
+    except Exception as e:                           # noqa: BLE001  ICON-EU absent ou en panne : on garde GFS
+        print("ICON-EU non utilisé, vent GFS gardé :", e)
     f2 = tel.telecharger(vagues, os.path.join(dossier, "vagues.grb2"), run=run)
     complet = os.path.join(dossier, "Tunisie_1h.grb2")
     gd.fusionner([f1, f2], complet)

@@ -22,7 +22,7 @@ from grib2_ecrire import message
 DATASET = "cmems_mod_med_phy-cur_anfc_4.2km-2D_PT1H-m"
 DATASET_NIVEAU = "cmems_mod_med_phy-ssh_anfc_4.2km-2D_PT1H-m"     # zos : hauteur de la mer, horaire
 PAS_POINTS_MAREE = 3    # 1/24° -> 1/8°
-ZONE = {"sud": 30.2, "nord": 39.0, "ouest": 7.0, "est": 14.0}
+ZONE = {"sud": 30.2, "nord": 39.0, "ouest": 7.0, "est": 16.0}   # est 14 -> 16 (11/12) : Malte + est de la Sicile
 PAS_POINTS = 2          # 1/24° -> 1/12°
 PAS_HEURES = 3
 SORTIE = sys.argv[1] if len(sys.argv) > 1 else "courants_tunisie.grb2"

@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install certifi
+      - run: pip install certifi eccodes numpy   # eccodes + numpy : lecture du vent ICON-EU (DWD)
       - name: Telecharger vent + vagues (NOAA) si nouveau run
         env:
           GH_TOKEN: ${{ github.token }}
