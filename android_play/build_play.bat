@@ -1,0 +1,77 @@
+@echo off
+chcp 65001 >nul
+setlocal EnableExtensions
+set "ICI=%~dp0"
+rem --- dossier du projet MeteoMarineTN (celui qui contient android\preparer_android.py)
+set "PROJET=%~1"
+if not defined PROJET for %%d in ("%USERPROFILE%\Documents\MeteoMarineTN" "%USERPROFILE%\Desktop\MeteoMarineTN" "%USERPROFILE%\Bureau\MeteoMarineTN" "%USERPROFILE%\OneDrive\Documents\MeteoMarineTN" "%USERPROFILE%\OneDrive\Bureau\MeteoMarineTN" "C:\MeteoMarineTN") do (
+  if not defined PROJET if exist "%%~d\android\preparer_android.py" set "PROJET=%%~d"
+)
+if not defined PROJET set /p "PROJET=Chemin du dossier MeteoMarineTN : "
+if not exist "%PROJET%\android\preparer_android.py" (
+  echo ERREUR : projet MeteoMarineTN introuvable : %PROJET%
+  pause & exit /b 1
+)
+set "CLE=%PROJET%\admin\cle_play.jks"
+rem --- outils Java (keytool, jarsigner) : JAVA_HOME, sinon le Java installe par Briefcase, sinon le PATH
+set "JBIN="
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\jarsigner.exe" set "JBIN=%JAVA_HOME%\bin"
+if not defined JBIN if exist "%LOCALAPPDATA%\BeeWare\briefcase\Cache\tools" for /r "%LOCALAPPDATA%\BeeWare\briefcase\Cache\tools" %%j in (jarsigner.exe) do (
+  if not defined JBIN if exist "%%~j" set "JBIN=%%~dpj"
+)
+if not defined JBIN for /f "delims=" %%j in ('where jarsigner 2^>nul') do (
+  if not defined JBIN set "JBIN=%%~dpj"
+)
+
+title Fabrication Google Play - Meteo Marine Tunisie
+echo ================================================================
+echo   Meteo Marine Tunisie - version GOOGLE PLAY (fichier .aab)
+echo   L'APK habituel (build_android.bat) ne change pas.
+echo ================================================================
+if not exist "%CLE%" (
+  echo ERREUR : cle Play absente. Lancez d'abord creer_cle_play.bat
+  pause & exit /b 1
+)
+set PY=
+for %%v in (3.12 3.13 3.11) do (
+  if not defined PY ( py -%%v-64 -c "import sys" >nul 2>&1 && set "PY=py -%%v-64" )
+)
+if not defined PY (
+  echo ERREUR : Python 3.12 absent. Lancez d'abord build_android.bat une fois.
+  pause & exit /b 1
+)
+%PY% -m pip install --upgrade "briefcase>=0.3.23" || (echo ERREUR pip & pause & exit /b 1)
+pushd "%PROJET%"
+%PY% android\preparer_android.py sfax || (popd & pause & exit /b 1)
+%PY% "%ICI%preparer_play.py" "%PROJET%" || (popd & pause & exit /b 1)
+cd android_play_build
+taskkill /f /im java.exe >nul 2>&1
+%PY% -m briefcase create android || (echo ERREUR creation & popd & pause & exit /b 1)
+%PY% patch_retour.py build
+%PY% -m briefcase build android || (echo ERREUR compilation & popd & pause & exit /b 1)
+%PY% -m briefcase package android -p aab || (echo ERREUR paquet & popd & pause & exit /b 1)
+set "AAB="
+for %%f in (dist\*.aab) do set "AAB=%%~ff"
+if not defined AAB (
+  echo ERREUR : aucun fichier .aab dans android_play_build\dist
+  popd & pause & exit /b 1
+)
+if not defined JBIN (
+  echo ERREUR : jarsigner introuvable.
+  popd & pause & exit /b 1
+)
+echo.
+echo Signature avec la cle Play : tapez le MOT DE PASSE de la cle quand il est demande.
+"%JBIN%jarsigner.exe" -sigalg SHA256withRSA -digestalg SHA-256 -keystore "%CLE%" "%AAB%" acis-play || (echo ERREUR signature & popd & pause & exit /b 1)
+"%JBIN%jarsigner.exe" -verify "%AAB%" >nul || (echo ERREUR : signature non valide & popd & pause & exit /b 1)
+popd
+if not exist "%PROJET%\PLAY" mkdir "%PROJET%\PLAY"
+copy /y "%AAB%" "%PROJET%\PLAY\MeteoMarineTN_Play.aab" >nul
+type "%PROJET%\android_play_build\PLAY.txt"
+echo.
+echo ================================================================
+echo   OK : %PROJET%\PLAY\MeteoMarineTN_Play.aab
+echo   A envoyer dans Google Play Console (Test ferme, puis Production).
+echo   Ce fichier n'est pas a donner aux clients : ils installent depuis le Play Store.
+echo ================================================================
+pause
