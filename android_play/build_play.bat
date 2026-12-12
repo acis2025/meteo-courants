@@ -55,7 +55,9 @@ if not defined PY (
   pause & exit /b 1
 )
 echo Python utilise : %PY%
-%PY% -m pip install --upgrade "briefcase>=0.3.23" || (echo ERREUR pip & pause & exit /b 1)
+rem Briefcase 0.3.27 + toga-android 0.5.7 : versions de la fabrication reussie du 21/11 sur le Dell
+rem (Briefcase 0.4.8 : modele qui exige Material Components -> « attr/colorOnPrimary not found »)
+%PY% -m pip install "briefcase==0.3.27" || (echo ERREUR pip & pause & exit /b 1)
 pushd "%PROJET%"
 %PY% android\preparer_android.py play || (popd & pause & exit /b 1)
 %PY% "%ICI%preparer_play.py" "%PROJET%" || (popd & pause & exit /b 1)

@@ -118,6 +118,8 @@ def main() -> None:
     if n != 1:
         erreur("ligne bundle introuvable dans pyproject.toml")
     t = re.sub(r'(?m)^target_os_version = .*\n', "", t)
+    # versions figées = fabrication réussie du 21/11 sur le Dell (Briefcase 0.3.27, toga-android 0.5.7)
+    t = re.sub(r'(?m)^requires = \["toga-android[^"]*"\]', 'requires = ["toga-android==0.5.7"]', t)
     t, n = re.subn(r"(?m)^(version_code = \d+)$", r"\1" + f'\ntarget_os_version = "{CIBLE_API}"', t)
     if n != 1:
         erreur("ligne version_code introuvable dans pyproject.toml")
