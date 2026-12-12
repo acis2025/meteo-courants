@@ -5,7 +5,7 @@ Décisions de l'utilisateur (11/12/2026) :
   **12 testeurs inscrits pendant 14 jours de suite** avant de pouvoir publier ;
 - **une seule clé de signature Play** : `admin\cle_publication_play.jks`, celle que `build_android_aab.bat` a
   déjà créée le 21/11 (dépôt `partage-apk-play-pub`) ; `creer_cle_play.bat` ne la crée que si elle n'existe pas ;
-  `build_play.bat` reprend son alias dans `build_android_aab.bat` ;
+  alias `upload` (comme `build_android_aab.bat`) ;
 - **on garde les deux** : l'APK actuel (avec ses mises à jour en ligne) pour les clients déjà installés,
   la version Play pour les nouveaux.
 

@@ -4,7 +4,10 @@ setlocal EnableExtensions
 set "ICI=%~dp0"
 rem --- dossier du projet MeteoMarineTN (celui qui contient android\preparer_android.py)
 set "PROJET=%~1"
-if not defined PROJET for %%d in ("%USERPROFILE%\Documents\MeteoMarineTN" "%USERPROFILE%\Desktop\MeteoMarineTN" "%USERPROFILE%\Bureau\MeteoMarineTN" "%USERPROFILE%\OneDrive\Documents\MeteoMarineTN" "%USERPROFILE%\OneDrive\Bureau\MeteoMarineTN" "C:\MeteoMarineTN") do (
+if not defined PROJET for %%d in ("%USERPROFILE%\Desktop\MeteoMarineTN_complet\MeteoMarineTN" "%USERPROFILE%\Bureau\MeteoMarineTN_complet\MeteoMarineTN" "%USERPROFILE%\Documents\MeteoMarineTN" "%USERPROFILE%\Desktop\MeteoMarineTN" "%USERPROFILE%\Bureau\MeteoMarineTN" "%USERPROFILE%\OneDrive\Documents\MeteoMarineTN" "%USERPROFILE%\OneDrive\Bureau\MeteoMarineTN" "C:\MeteoMarineTN") do (
+  if not defined PROJET if exist "%%~d\admin\cle_publication_play.jks" if exist "%%~d\android\preparer_android.py" set "PROJET=%%~d"
+)
+if not defined PROJET for %%d in ("%USERPROFILE%\Desktop\MeteoMarineTN_complet\MeteoMarineTN" "%USERPROFILE%\Documents\MeteoMarineTN" "%USERPROFILE%\Desktop\MeteoMarineTN") do (
   if not defined PROJET if exist "%%~d\android\preparer_android.py" set "PROJET=%%~d"
 )
 if not defined PROJET set /p "PROJET=Chemin du dossier MeteoMarineTN : "
@@ -14,11 +17,11 @@ if not exist "%PROJET%\android\preparer_android.py" (
 )
 rem --- UNE SEULE cle Play : celle deja creee par build_android_aab.bat (21/11) si elle existe
 set "CLE=%PROJET%\admin\cle_publication_play.jks"
-set "ALIAS=acis-play"
-if exist "%CLE%" if exist "%PROJET%\build_android_aab.bat" for /f "usebackq delims=" %%a in (`powershell -NoProfile -Command "$m = Select-String -Path '%PROJET%\build_android_aab.bat' -Pattern '-alias\s+\x22?([A-Za-z0-9_.-]+)' | Select-Object -First 1; if ($m) { $m.Matches[0].Groups[1].Value }"`) do set "ALIAS=%%a"
+set "ALIAS=upload"
 rem --- outils Java (keytool, jarsigner) : JAVA_HOME, sinon le Java installe par Briefcase, sinon le PATH
 set "JBIN="
-if defined JAVA_HOME if exist "%JAVA_HOME%\bin\jarsigner.exe" set "JBIN=%JAVA_HOME%\bin"
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\jarsigner.exe" set "JBIN=%JAVA_HOME%\bin\"
+if not defined JBIN for /d %%d in ("C:\jdk-*" "%ProgramFiles%\Java\jdk*" "%ProgramFiles%\Eclipse Adoptium\jdk*" "%ProgramFiles%\Microsoft\jdk*") do if exist "%%~d\bin\jarsigner.exe" set "JBIN=%%~d\bin\"
 if not defined JBIN if exist "%LOCALAPPDATA%\BeeWare\briefcase\Cache\tools" for /r "%LOCALAPPDATA%\BeeWare\briefcase\Cache\tools" %%j in (jarsigner.exe) do (
   if not defined JBIN if exist "%%~j" set "JBIN=%%~dpj"
 )
@@ -45,7 +48,7 @@ if not defined PY (
 )
 %PY% -m pip install --upgrade "briefcase>=0.3.23" || (echo ERREUR pip & pause & exit /b 1)
 pushd "%PROJET%"
-%PY% android\preparer_android.py sfax || (popd & pause & exit /b 1)
+%PY% android\preparer_android.py play || (popd & pause & exit /b 1)
 %PY% "%ICI%preparer_play.py" "%PROJET%" || (popd & pause & exit /b 1)
 cd android_play_build
 taskkill /f /im java.exe >nul 2>&1

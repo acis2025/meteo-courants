@@ -85,6 +85,16 @@ def main() -> None:
     open(app, "w", encoding="utf-8").write(t)
     print("Mode démonstration installé (sans code : vent des 24 premières heures)")
 
+    # 2 ter) aucun numéro d'agence dans l'appli Play (décision du 21/11 : les contacts restent sur la page
+    #        de téléchargement et la pub) — à refaire ici car carte.html et parametres.html viennent d'appli/
+    for rel in ("moteur/carte/carte.html", "parametres.html"):
+        chemin = os.path.join(PAQUET, rel)
+        if os.path.exists(chemin):
+            lignes = open(chemin, encoding="utf-8").read().splitlines(True)
+            gardees = [l for l in lignes if "22 633 254" not in l and "94 596 447" not in l]
+            open(chemin, "w", encoding="utf-8").write("".join(gardees))
+            print(f"Numéros d'agence retirés de {rel} : {len(lignes) - len(gardees)} ligne(s)")
+
     # 3) textes
     for rel, ancien, nouveau in TEXTES:
         chemin = os.path.join(PAQUET, rel)
