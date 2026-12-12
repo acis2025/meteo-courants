@@ -121,6 +121,15 @@ def main() -> None:
     t, n = re.subn(r"(?m)^(version_code = \d+)$", r"\1" + f'\ntarget_os_version = "{CIBLE_API}"', t)
     if n != 1:
         erreur("ligne version_code introuvable dans pyproject.toml")
+    # Chaquopy (Gradle) doit trouver le Python de fabrication 3.x : sur le Dell il n'y a ni lanceur « py » ni
+    # Python dans le PATH (« Couldn't find Python 3.12 ») -> on lui donne le chemin de CE Python (celui de Briefcase)
+    t = re.sub(r'(?ms)^build_gradle_extra_content = """.*?"""\n', "", t)
+    if sys.platform == "win32":
+        chemin_py = sys.executable.replace("\\", "/")
+        t = t.replace(f'target_os_version = "{CIBLE_API}"',
+                      f'target_os_version = "{CIBLE_API}"\nbuild_gradle_extra_content = """\n'
+                      f'android {{ defaultConfig {{ python {{ buildPython "{chemin_py}" }} }} }}\n"""', 1)
+        print("Python de fabrication pour Gradle :", chemin_py)
     open(pp, "w", encoding="utf-8").write(t)
     code = re.search(r"(?m)^version_code = (\d+)", t).group(1)
     version = re.search(r'(?m)^version = "([^"]*)"', t).group(1)
