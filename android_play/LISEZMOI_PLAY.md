@@ -3,9 +3,9 @@
 Décisions de l'utilisateur (11/12/2026) :
 - compte Google Play Console **personnel** « A.C.I.S Marine » (créé le 11/12) → test fermé obligatoire :
   **12 testeurs inscrits pendant 14 jours de suite** avant de pouvoir publier ;
-- **une seule clé de signature Play** : `admin\cle_publication_play.jks`, celle que `build_android_aab.bat` a
-  déjà créée le 21/11 (dépôt `partage-apk-play-pub`) ; `creer_cle_play.bat` ne la crée que si elle n'existe pas ;
-  alias `upload` (comme `build_android_aab.bat`) ;
+- **clé de signature Play : `admin\cle_google_play.jks`** (alias `upload`), créée le 12/12 par
+  `creer_cle_play.bat`. L'ancienne `admin\cle_publication_play.jks` du 21/11 n'est **plus utilisée** (mot de passe
+  oublié, jamais envoyée à Google) : gardée, sans l'effacer ;
 - **on garde les deux** : l'APK actuel (avec ses mises à jour en ligne) pour les clients déjà installés,
   la version Play pour les nouveaux.
 
@@ -25,9 +25,10 @@ reçoit un nouveau code (identifiant d'installation différent).
 
 ## Fabrication (PC ACIS ou HP, là où `build_android.bat` fonctionne)
 1. `git pull` dans `Documents\GitHub\meteo-courants`.
-2. **Seulement si `admin\cle_publication_play.jks` n'existe pas** : `android_play\creer_cle_play.bat`. L'UTILISATEUR choisit et tape
+2. **Une seule fois** : `android_play\creer_cle_play.bat` → `admin\cle_google_play.jks`. L'UTILISATEUR choisit et tape
    le mot de passe (jamais Claude). Copier aussitôt la clé sur clé USB. Jamais sur GitHub ni chez un client.
 3. `android_play\build_play.bat` → `MeteoMarineTN\PLAY\MeteoMarineTN_Play.aab` (mot de passe demandé à la signature).
+   Si la signature a échoué : `android_play\signer_play.bat` signe le fichier déjà fabriqué, sans refaire la fabrication.
 4. Play Console → **Tests → Test fermé** → créer une version → envoyer le `.aab`.
    Au 1er envoi, accepter la **signature d'application par Google Play** : la clé `cle_play.jks` devient la
    « clé d'importation » (si elle est perdue, Google peut la remplacer ; elle reste précieuse).

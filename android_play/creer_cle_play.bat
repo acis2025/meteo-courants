@@ -5,7 +5,7 @@ set "ICI=%~dp0"
 rem --- dossier du projet MeteoMarineTN (celui qui contient android\preparer_android.py)
 set "PROJET=%~1"
 if not defined PROJET for %%d in ("%USERPROFILE%\Desktop\MeteoMarineTN_complet\MeteoMarineTN" "%USERPROFILE%\Bureau\MeteoMarineTN_complet\MeteoMarineTN" "%USERPROFILE%\Documents\MeteoMarineTN" "%USERPROFILE%\Desktop\MeteoMarineTN" "%USERPROFILE%\Bureau\MeteoMarineTN" "%USERPROFILE%\OneDrive\Documents\MeteoMarineTN" "%USERPROFILE%\OneDrive\Bureau\MeteoMarineTN" "C:\MeteoMarineTN") do (
-  if not defined PROJET if exist "%%~d\admin\cle_publication_play.jks" if exist "%%~d\android\preparer_android.py" set "PROJET=%%~d"
+  if not defined PROJET if exist "%%~d\admin\debug.keystore" if exist "%%~d\android\preparer_android.py" set "PROJET=%%~d"
 )
 if not defined PROJET for %%d in ("%USERPROFILE%\Desktop\MeteoMarineTN_complet\MeteoMarineTN" "%USERPROFILE%\Documents\MeteoMarineTN" "%USERPROFILE%\Desktop\MeteoMarineTN") do (
   if not defined PROJET if exist "%%~d\android\preparer_android.py" set "PROJET=%%~d"
@@ -15,8 +15,9 @@ if not exist "%PROJET%\android\preparer_android.py" (
   echo ERREUR : projet MeteoMarineTN introuvable : %PROJET%
   pause & exit /b 1
 )
-rem --- UNE SEULE cle Play : celle deja creee par build_android_aab.bat (21/11) si elle existe
-set "CLE=%PROJET%\admin\cle_publication_play.jks"
+rem --- cle Google Play : admin\cle_google_play.jks (creee le 12/12 ; l'ancienne cle_publication_play.jks du 21/11
+rem     n'est plus utilisee : mot de passe oublie, jamais envoyee a Google ; gardee sans l'effacer)
+set "CLE=%PROJET%\admin\cle_google_play.jks"
 set "ALIAS=upload"
 rem --- outils Java (keytool, jarsigner) : JAVA_HOME, sinon le Java installe par Briefcase, sinon le PATH
 set "JBIN="
@@ -46,7 +47,9 @@ if not defined JBIN (
 )
 if not exist "%PROJET%\admin" mkdir "%PROJET%\admin"
 echo.
-echo Choisissez un MOT DE PASSE (au moins 8 caracteres) et notez-le en lieu sur.
+echo Choisissez un MOT DE PASSE (au moins 8 caracteres).
+echo ECRIVEZ-LE SUR PAPIER MAINTENANT : sans lui, plus aucune mise a jour sur Google Play.
+echo Il est demande 2 fois ; les caracteres ne s'affichent pas, c'est normal.
 echo Il sera demande a chaque envoi sur Google Play. Ne l'envoyez a personne.
 echo.
 "%JBIN%keytool.exe" -genkeypair -v -keystore "%CLE%" -storetype PKCS12 -alias "%ALIAS%" -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=A.C.I.S Marine, OU=Meteo Marine, O=A.C.I.S Marine, L=Sfax, C=TN"
