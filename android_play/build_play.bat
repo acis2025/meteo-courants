@@ -42,10 +42,18 @@ set PY=
 for %%v in (3.12 3.13 3.11) do (
   if not defined PY ( py -%%v-64 -c "import sys" >nul 2>&1 && set "PY=py -%%v-64" )
 )
+rem Python installe sans le lanceur "py" (cas du Dell : Python313 dans AppData) : chemin direct
+if not defined PY for %%v in (312 313 311) do (
+  if not defined PY if exist "%LOCALAPPDATA%\Programs\Python\Python%%v\python.exe" set PY="%LOCALAPPDATA%\Programs\Python\Python%%v\python.exe"
+)
+if not defined PY for %%v in (312 313 311) do (
+  if not defined PY if exist "%ProgramFiles%\Python%%v\python.exe" set PY="%ProgramFiles%\Python%%v\python.exe"
+)
 if not defined PY (
-  echo ERREUR : Python 3.12 absent. Lancez d'abord build_android.bat une fois.
+  echo ERREUR : Python 3.11 a 3.13 absent. Lancez d'abord build_android.bat une fois.
   pause & exit /b 1
 )
+echo Python utilise : %PY%
 %PY% -m pip install --upgrade "briefcase>=0.3.23" || (echo ERREUR pip & pause & exit /b 1)
 pushd "%PROJET%"
 %PY% android\preparer_android.py play || (popd & pause & exit /b 1)
