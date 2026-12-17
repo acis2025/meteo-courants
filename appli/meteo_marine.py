@@ -970,9 +970,62 @@ def interface() -> None:
     threading.Thread(target=heure_au_demarrage, daemon=True).start()
     for touche in ("<Control-Shift-A>", "<Control-Shift-a>"):   # accès administrateur discret
         root.bind_all(touche, lambda _e: ouvrir_admin(fenetre()))
+    def nouvelle_version_prete() -> bool:
+        """Une mise à jour signée plus récente que le code actif est téléchargée (active au redémarrage)."""
+        try:
+            d = maj_en_ligne.dossier_app()
+            zf, sf = os.path.join(d, "maj.zip"), os.path.join(d, "maj.sig")
+            if not (os.path.exists(zf) and os.path.exists(sf)):
+                return False
+            p = maj_en_ligne.lire_paquet(open(zf, "rb").read(), open(sf, encoding="ascii").read())
+            return int(p["version"]) > maj_en_ligne.version_active()
+        except Exception:                         # noqa: BLE001
+            return False
+
+    def redemarrer():
+        """Relance le programme (nouvelle version) puis ferme celui-ci."""
+        try:
+            lire_ui()                             # réglages enregistrés
+        except Exception:                         # noqa: BLE001
+            pass
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("_MEI", "_PYI"))}
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"   # .exe PyInstaller : nouveau dossier temporaire propre
+        cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(sys.argv[0])]
+        try:
+            subprocess.Popen(cmd, cwd=os.path.dirname(os.path.abspath(cmd[-1])), env=env,
+                             creationflags=(0x00000008 | 0x00000200) if sys.platform == "win32" else 0,
+                             close_fds=True)
+        except Exception as e:                    # noqa: BLE001
+            log(f"Redémarrage impossible : {e}")
+            return
+        os._exit(0)
+
+    def compte_a_rebours(n: int):
+        if etat.get("en_cours"):                  # téléchargement météo en cours : on attend la fin
+            root.after(5000, lambda: compte_a_rebours(n))
+            return
+        if n <= 0:
+            redemarrer()
+            return
+        statut(f"Mise à jour A.C.I.S : le programme redémarre dans {n} s…")
+        root.after(1000, lambda: compte_a_rebours(n - 1))
+
+    def commande_admin(cmd: str):                 # appelée par presence (fil d'arrière-plan)
+        if cmd != "maj":
+            return
+        log("A.C.I.S : mise à jour demandée à distance")
+        try:
+            maj_en_ligne.verifier_en_ligne(log=log)
+        except Exception:                         # noqa: BLE001
+            pass
+        if nouvelle_version_prete():
+            root.after(0, lambda: compte_a_rebours(15))
+        else:
+            log("A.C.I.S : programme déjà à jour")
+
     try:                                          # présence du PC (carte administrateur A.C.I.S)
         import presence
-        presence.demarrer(version_texte(), log=log)
+        presence.demarrer(version_texte(), log=log, sur_commande=commande_admin)
     except Exception:                             # noqa: BLE001
         pass
     maj_en_ligne.lancer_en_fond(log=log)          # nouvelle version du programme ? (prochain lancement)

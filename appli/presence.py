@@ -36,7 +36,7 @@ GEO_VALIDITE = 120        # s : position par adresse Internet recalculée toutes
 USER_AGENT = "MeteoMarineTN-presence/1"
 
 _fil = None
-_dernier = {"ok": None, "erreur": "", "heure": None}
+_dernier = {"ok": None, "erreur": "", "heure": None, "commande": None}
 
 
 def actif() -> bool:
@@ -160,18 +160,20 @@ def envoyer_signal(version: str = "") -> bool:
                "p_ville": (pos.get("ville") or "")[:60], "p_pays": (pos.get("pays") or "")[:40],
                "p_lat": pos.get("lat"), "p_lon": pos.get("lon")}
     try:
-        _requete(SUPABASE_URL.rstrip("/") + "/rest/v1/rpc/meteo_signal", donnees,
-                 {"apikey": SUPABASE_ANON, "Authorization": "Bearer " + SUPABASE_ANON},
-                 secours_tls=True)
-        _dernier.update(ok=True, erreur="", heure=dt.datetime.now())
+        r = _requete(SUPABASE_URL.rstrip("/") + "/rest/v1/rpc/meteo_signal", donnees,
+                     {"apikey": SUPABASE_ANON, "Authorization": "Bearer " + SUPABASE_ANON},
+                     secours_tls=True)
+        _dernier.update(ok=True, erreur="", heure=dt.datetime.now(),
+                        commande=r if isinstance(r, str) and r else None)
         return True
     except Exception as e:        # noqa: BLE001
         _dernier.update(ok=False, erreur=str(e)[:200], heure=dt.datetime.now())
         return False
 
 
-def demarrer(version: str = "", log=None) -> None:
-    """Signal toutes les 30 s, en arrière-plan (silencieux). Appelé une fois au lancement."""
+def demarrer(version: str = "", log=None, sur_commande=None) -> None:
+    """Signal toutes les 30 s, en arrière-plan (silencieux). Appelé une fois au lancement.
+    sur_commande(cmd) : appelée (dans ce fil) quand A.C.I.S envoie une commande, ex. « maj »."""
     global _fil
     if _fil is not None or not actif():
         return
@@ -186,6 +188,13 @@ def demarrer(version: str = "", log=None) -> None:
                 except Exception:  # noqa: BLE001
                     pass
             premier = False
+            cmd = _dernier.get("commande")
+            if ok and cmd and sur_commande is not None:
+                _dernier["commande"] = None
+                try:
+                    sur_commande(cmd)
+                except Exception:  # noqa: BLE001
+                    pass
             time.sleep(INTERVALLE)
     _fil = threading.Thread(target=boucle, daemon=True)
     _fil.start()
@@ -272,6 +281,18 @@ def liste_postes(jeton: str) -> list:
     except Exception as e:        # noqa: BLE001
         raise ErreurAdmin(f"Serveur injoignable : {e}")
     return r or []
+
+
+def envoyer_commande(jeton: str, pc, cmd: str = "maj") -> int:
+    """Commande à un PC (pc) ou à tous les PC connectés (pc=None). Renvoie le nombre de PC visés."""
+    try:
+        r = _requete(SUPABASE_URL.rstrip("/") + "/rest/v1/rpc/meteo_commande", {"p_pc": pc, "p_cmd": cmd},
+                     {"apikey": SUPABASE_ANON, "Authorization": "Bearer " + jeton})
+    except urllib.error.HTTPError as e:
+        raise ErreurAdmin("Session expirée : reconnectez-vous." if e.code == 401 else f"Erreur {e.code}")
+    except Exception as e:        # noqa: BLE001
+        raise ErreurAdmin(f"Serveur injoignable : {e}")
+    return int(r or 0)
 
 
 def date_utc(texte: str):
@@ -433,6 +454,8 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
     fiche_txt = tk.Label(fiche, text="Molette : zoom · glisser : déplacer · double-clic sur une ligne : aller au PC",
                          bg="#f6f8fc", fg=GRIS, font=(POL, 10), anchor="w", justify="left", wraplength=470)
     fiche_txt.pack(fill="x", pady=(4, 0))
+    ligne_cmd = tk.Frame(fiche, bg="#f6f8fc")
+    ligne_cmd.pack(fill="x", pady=(8, 0))
     bas = tk.Frame(droite, bg="white")
     bas.pack(fill="x", pady=(10, 0))
     maj_lbl = tk.Label(bas, text="", bg="white", fg=GRIS, font=(POL, 9))
@@ -655,8 +678,36 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         actualiser()
         etat["cycle"] = win.after(30000, cycle)                    # toutes les 30 s
 
+    def commander(tous: bool):
+        pc = None if tous else etat["sel"]
+        if not tous and not pc:
+            maj_lbl.config(text="Choisissez d'abord un PC.", fg=ROUGE)
+            return
+        if etat["jeton"] is None:
+            maj_lbl.config(text="Essai : commande non envoyée.", fg=ROUGE)
+            return
+
+        def travail():
+            try:
+                try:
+                    n = envoyer_commande(etat["jeton"], pc)
+                except ErreurAdmin:
+                    etat["jeton"] = reprendre_session()
+                    n = envoyer_commande(etat["jeton"], pc)
+                win.after(0, lambda: maj_lbl.config(
+                    text=f"Mise à jour demandée à {n} PC : redémarrage dans la minute s'il y a du nouveau.", fg=VERT))
+            except ErreurAdmin as e:
+                win.after(0, lambda: maj_lbl.config(text=str(e) or "Reconnectez-vous", fg=ROUGE))
+        threading.Thread(target=travail, daemon=True).start()
+
+    tk.Button(ligne_cmd, text="⟳ Mettre à jour ce PC", command=lambda: commander(False), bg="white", fg=BLEU,
+              relief="flat", font=(POL, 9, "bold"), padx=8, cursor="hand2", highlightbackground="#c3cad8",
+              highlightthickness=1).pack(side="left")
     tk.Button(bas, text="⟳  Actualiser", command=actualiser, bg=BLEU, fg="white", relief="flat",
               font=(POL, 10, "bold"), padx=12, pady=3, cursor="hand2").pack(side="left")
+    tk.Button(bas, text="Mettre à jour tous les connectés", command=lambda: commander(True), bg="white", fg=BLEU,
+              relief="flat", font=(POL, 10, "bold"), padx=10, pady=3, cursor="hand2", highlightbackground="#c3cad8",
+              highlightthickness=1).pack(side="left", padx=(8, 0))
 
     def deconnecter():
         oublier_session()
