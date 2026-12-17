@@ -348,6 +348,13 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
             if len(pts) >= 4:
                 cv.create_line(pts, fill="#9aa0ab", dash=(4, 3))
 
+    def visionneuse_pos(la, lo):
+        try:
+            import visionneuse
+            return visionneuse.position(la, lo)          # 34°44,5'N 10°45,9'E
+        except Exception:         # noqa: BLE001
+            return f"{la:.4f}, {lo:.4f}"
+
     def nom_de(p):
         n = p.get("nom") or "(sans nom)"
         return f"{n} · n°{p['numero']}" if p.get("numero") else n
@@ -358,10 +365,32 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         pos = f"{p.get('ville') or '?'}, {p.get('pays') or ''}".strip(", ")
         fiche.config(text=(f"{'🟢 CONNECTÉ' if ok else '🔴 HORS LIGNE'} — {nom_de(p)}\n"
                            f"Dernier signal : {il_y_a(p)}\nVille (par Internet) : {pos}\n"
+                           f"Position : {visionneuse_pos(p['lat'], p['lon']) if p.get('lat') is not None else '?'}\n"
                            f"Version : {p.get('version') or '?'}   ·   PC : {p.get('machine') or '?'}\n"
                            f"Empreinte du code : {p.get('empreinte') or '—'}"),
                      fg=VERT if ok else ROUGE)
         dessiner()
+
+    def bulle(e, p):
+        """Survol d'un point : nom, état, position et dernier signal."""
+        cv.delete("bulle")
+        ok = en_ligne(p)
+        la, lo = p.get("lat"), p.get("lon")
+        pos = f"{visionneuse_pos(la, lo)}" if la is not None and lo is not None else "position inconnue"
+        texte = (f"{nom_de(p)}\n{'● Connecté' if ok else '● Hors ligne'} — {il_y_a(p)}\n"
+                 f"{p.get('ville') or '?'}, {p.get('pays') or ''}\n{pos}")
+        x, y = cv.canvasx(e.x) + 14, cv.canvasy(e.y) + 10
+        t = cv.create_text(x + 8, y + 6, text=texte, anchor="nw", font=("Segoe UI", 9, "bold"),
+                           fill=VERT if ok else ROUGE, tags="bulle")
+        x0, y0, x1, y1 = cv.bbox(t)
+        if x1 + 6 > W:                               # près du bord droit : bulle à gauche du curseur
+            cv.move(t, -(x1 - x0) - 40, 0)
+            x0, y0, x1, y1 = cv.bbox(t)
+        if y1 + 6 > H:
+            cv.move(t, 0, -(y1 - y0) - 30)
+            x0, y0, x1, y1 = cv.bbox(t)
+        r = cv.create_rectangle(x0 - 6, y0 - 4, x1 + 6, y1 + 4, fill="white", outline="#9aa0ab", tags="bulle")
+        cv.tag_lower(r, t)
 
     def dessiner():
         fond()
@@ -382,6 +411,8 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
                 o = cv.create_oval(x + dx - r, y + dy - r, x + dx + r, y + dy + r, fill=coul,
                                    outline="#ffffff", width=2)
                 cv.tag_bind(o, "<Button-1>", lambda _e, p=p: montrer(p))
+                cv.tag_bind(o, "<Enter>", lambda e, p=p: bulle(e, p))
+                cv.tag_bind(o, "<Leave>", lambda _e: cv.delete("bulle"))
             cv.create_text(x + 12, y - 12, text=liste[0].get("ville") or "", anchor="w",
                            fill=BLEU, font=("Segoe UI", 9, "bold"))
         n_ok = sum(1 for p in postes if en_ligne(p))
