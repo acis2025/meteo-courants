@@ -631,7 +631,7 @@ def interface() -> None:
     def admin_connu() -> bool:
         try:
             import presence
-            return bool(presence.lire_session().get("email"))
+            return bool(presence.lire_session().get("refresh"))    # connecté (pas seulement l'e-mail retenu)
         except Exception:                         # noqa: BLE001
             return False
 
