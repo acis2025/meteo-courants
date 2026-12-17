@@ -1,12 +1,12 @@
 """Présence des PC clients (mode administrateur A.C.I.S).
 
-Chaque programme PC envoie toutes les 5 minutes un petit signal « je suis allumé » au serveur A.C.I.S
+Chaque programme PC envoie toutes les 30 secondes un petit signal « je suis allumé » au serveur A.C.I.S
 (Supabase) : empreinte du code (jamais le code lui-même), nom du client, n° client, version du programme,
 ville et position approximatives trouvées par l'adresse Internet. Rien d'affiché chez le client, rien de
 bloquant : sans réseau ou sans serveur configuré, le module ne fait rien.
 
 L'administrateur (A.C.I.S) se connecte avec son compte Supabase (mot de passe tapé à chaque fois, jamais
-enregistré) et voit la carte : point vert = signal reçu il y a moins de 10 min, rouge = hors ligne.
+enregistré) et voit la carte : point vert = signal reçu il y a moins de 3 min, rouge = hors ligne.
 
 Aucun secret ici : l'URL et la clé « anon » de Supabase sont publiques par conception ; le serveur
 n'accepte que la fonction meteo_signal (une ligne par PC) et seul le compte admin peut lire la table
@@ -25,13 +25,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# --- serveur A.C.I.S (à remplir quand le projet Supabase « présence » est créé ; vide = module inactif)
-SUPABASE_URL = ""
-SUPABASE_ANON = ""
+# --- serveur A.C.I.S : projet Supabase « acis-gestion », table séparée meteo_presence (clé anon = publique)
+SUPABASE_URL = "https://nodzihksfmreomceqdnr.supabase.co"
+SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5vZHppaGtzZm1yZW9tY2VxZG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MjY2NTIsImV4cCI6MjExMjAwMjY1Mn0.PVc1sUOvQLPX9u_q6sOGryfLe_m5QHonZsuqpD_2aXM"
 
-INTERVALLE = 300          # s entre deux signaux
-EN_LIGNE_MIN = 10         # min : au-delà, le PC est affiché hors ligne
-GEO_VALIDITE = 6 * 3600   # s : la position par adresse Internet est recalculée toutes les 6 h
+INTERVALLE = 30           # s entre deux signaux (temps réel quand le PC est connecté)
+EN_LIGNE_MIN = 3          # min : au-delà, le PC est affiché hors ligne
+GEO_VALIDITE = 120        # s : position par adresse Internet recalculée toutes les 2 min (bateau en mer)
 USER_AGENT = "MeteoMarineTN-presence/1"
 
 _fil = None
@@ -96,7 +96,7 @@ def _dossier() -> str:
 
 
 def geolocalisation() -> dict:
-    """{"ville", "pays", "lat", "lon"} d'après l'adresse Internet (à l'échelle de la ville), en cache 6 h."""
+    """{"ville", "pays", "lat", "lon"} d'après l'adresse Internet (à l'échelle de la ville), en cache 2 min."""
     chemin = os.path.join(_dossier(), "position_internet.json")
     try:
         c = json.load(open(chemin, encoding="utf-8"))
@@ -105,20 +105,20 @@ def geolocalisation() -> dict:
     except Exception:             # noqa: BLE001
         pass
     pos = None
-    try:                          # 1) ipwho.is (https, sans clé)
-        r = _requete("https://ipwho.is/?fields=success,city,region,country,latitude,longitude",
-                     secours_tls=True, timeout=10)
-        if r and r.get("success"):
-            pos = {"ville": r.get("city") or r.get("region") or "", "pays": r.get("country") or "",
-                   "lat": r.get("latitude"), "lon": r.get("longitude")}
+    try:                          # 1) ip-api.com (45 demandes/min par adresse : assez pour un PC toutes les 2 min)
+        r = _requete("http://ip-api.com/json/?fields=status,city,regionName,country,lat,lon", timeout=10)
+        if r and r.get("status") == "success":
+            pos = {"ville": r.get("city") or r.get("regionName") or "", "pays": r.get("country") or "",
+                   "lat": r.get("lat"), "lon": r.get("lon")}
     except Exception:             # noqa: BLE001
         pass
     if pos is None:
-        try:                      # 2) ip-api.com (secours)
-            r = _requete("http://ip-api.com/json/?fields=status,city,regionName,country,lat,lon", timeout=10)
-            if r and r.get("status") == "success":
-                pos = {"ville": r.get("city") or r.get("regionName") or "", "pays": r.get("country") or "",
-                       "lat": r.get("lat"), "lon": r.get("lon")}
+        try:                      # 2) ipwho.is (secours, https)
+            r = _requete("https://ipwho.is/?fields=success,city,region,country,latitude,longitude",
+                         secours_tls=True, timeout=10)
+            if r and r.get("success"):
+                pos = {"ville": r.get("city") or r.get("region") or "", "pays": r.get("country") or "",
+                       "lat": r.get("latitude"), "lon": r.get("longitude")}
         except Exception:         # noqa: BLE001
             pass
     if pos is None:
@@ -170,7 +170,7 @@ def envoyer_signal(version: str = "") -> bool:
 
 
 def demarrer(version: str = "", log=None) -> None:
-    """Signal toutes les 5 min, en arrière-plan (silencieux). Appelé une fois au lancement."""
+    """Signal toutes les 30 s, en arrière-plan (silencieux). Appelé une fois au lancement."""
     global _fil
     if _fil is not None or not actif():
         return
@@ -417,7 +417,7 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
 
     def cycle():
         actualiser()
-        win.after(60000, cycle)                      # toutes les minutes
+        win.after(30000, cycle)                      # toutes les 30 s
 
     ttk.Button(bas, text="⟳ Actualiser", command=actualiser).pack(side="left")
 
@@ -428,7 +428,7 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         cv.pack(side="left")
         droite.pack(side="left", fill="both", expand=True)
         dessiner()
-        win.after(60000, cycle)
+        win.after(30000, cycle)
 
     if postes_essai is not None:
         ouvrir_carte(None, postes_essai)

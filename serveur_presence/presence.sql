@@ -1,7 +1,6 @@
 -- Serveur de présence des PC clients (Météo Marine Tunisie, A.C.I.S Marine)
--- À coller UNE FOIS dans Supabase : projet « acis-presence » → SQL Editor → Run.
--- Remplacer ADMIN_EMAIL ci-dessous par l'e-mail du compte administrateur (Authentication → Users → Add user).
--- Ensuite : Authentication → Providers/Settings → désactiver « Allow new users to sign up ».
+-- À coller UNE FOIS dans Supabase : projet « acis-gestion » (table séparée) → SQL Editor → Run.
+-- Administrateur : compte Acis Gestion (e-mail dans la règle « admin lit »).
 
 create table if not exists public.meteo_presence (
   pc         text primary key,            -- empreinte du PC (jamais l'identifiant brut seul)
@@ -24,7 +23,7 @@ grant select on public.meteo_presence to authenticated;
 
 drop policy if exists "admin lit" on public.meteo_presence;
 create policy "admin lit" on public.meteo_presence for select to authenticated
-  using ((auth.jwt() ->> 'email') = 'ADMIN_EMAIL');
+  using ((auth.jwt() ->> 'email') = 'acis_sfax@yahoo.fr');
 
 -- Seule porte d'écriture pour les PC : une ligne par PC, champs bornés.
 create or replace function public.meteo_signal(
