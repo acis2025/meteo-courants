@@ -620,6 +620,14 @@ def interface() -> None:
             pass
         return c
 
+    def ouvrir_admin(fen):
+        """Carte des PC clients (A.C.I.S seulement : compte du serveur de présence)."""
+        try:
+            import presence
+            presence.fenetre_admin(fen, version_texte())
+        except Exception as e:                    # noqa: BLE001
+            messagebox.showerror("Météo Marine", f"Mode administrateur indisponible : {e}", parent=fen)
+
     def parametres_programme(cadre, fen):
         """Ancien menu de la première page, dans la fenêtre Paramètres de la carte (colonne de droite)."""
         B = cadre.cget("bg")
@@ -668,6 +676,7 @@ def interface() -> None:
         l6 = ligne()
         ttk.Button(l6, text="Activer / renouveler", command=fenetre_activation).pack(side="left")
         ttk.Button(l6, text="À propos", command=a_propos).pack(side="left", padx=6)
+        ttk.Button(l6, text="Administrateur", command=lambda: ouvrir_admin(fen)).pack(side="left")
         tk.Label(cadre, text=f"Identifiant de ce PC : {licence.identifiant_machine()}", bg=B,
                  font=("Consolas", 9), anchor="w").pack(fill="x", pady=(4, 0))
         for ville, tel, num in AGENCES:
@@ -951,6 +960,11 @@ def interface() -> None:
             log("Pas de connexion Internet : la licence sera vérifiée au téléchargement.")
             statut("Pas de connexion Internet : météo du dernier téléchargement", "red")
     threading.Thread(target=heure_au_demarrage, daemon=True).start()
+    try:                                          # présence du PC (carte administrateur A.C.I.S)
+        import presence
+        presence.demarrer(version_texte(), log=log)
+    except Exception:                             # noqa: BLE001
+        pass
     maj_en_ligne.lancer_en_fond(log=log)          # nouvelle version du programme ? (prochain lancement)
     root.mainloop()
 
