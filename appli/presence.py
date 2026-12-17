@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import ssl
 import threading
@@ -195,8 +196,39 @@ class ErreurAdmin(Exception):
     pass
 
 
-def connexion_admin(email: str, mot_de_passe: str) -> str:
-    """Jeton de session Supabase de l'administrateur (TLS vérifié obligatoire, rien n'est enregistré)."""
+def _session_path() -> str:
+    return os.path.join(_dossier(), "admin_session.json")
+
+
+def lire_session() -> dict:
+    """Session administrateur mémorisée sur CE PC : e-mail + jeton de renouvellement (jamais le mot de passe)."""
+    try:
+        return json.load(open(_session_path(), encoding="utf-8"))
+    except Exception:             # noqa: BLE001
+        return {}
+
+
+def _ecrire_session(d: dict) -> None:
+    try:
+        json.dump(d, open(_session_path(), "w", encoding="utf-8"))
+    except Exception:             # noqa: BLE001
+        pass
+
+
+def oublier_session() -> None:
+    s = lire_session()
+    _ecrire_session({"email": s.get("email", "")})
+
+
+def _jetons(r) -> str:
+    if not r or not r.get("access_token"):
+        raise ErreurAdmin("Connexion refusée.")
+    return r["access_token"]
+
+
+def connexion_admin(email: str, mot_de_passe: str, memoriser: bool = True) -> str:
+    """Jeton de session Supabase de l'administrateur (TLS vérifié obligatoire). Avec memoriser : l'e-mail et le
+    jeton de renouvellement sont gardés sur ce PC (le mot de passe ne l'est jamais)."""
     if not actif():
         raise ErreurAdmin("Serveur de présence non configuré dans cette version.")
     try:
@@ -206,9 +238,28 @@ def connexion_admin(email: str, mot_de_passe: str) -> str:
         raise ErreurAdmin("E-mail ou mot de passe incorrect." if e.code in (400, 401) else f"Erreur {e.code}")
     except Exception as e:        # noqa: BLE001
         raise ErreurAdmin(f"Serveur injoignable : {e}")
-    if not r or not r.get("access_token"):
-        raise ErreurAdmin("Connexion refusée.")
-    return r["access_token"]
+    jeton = _jetons(r)
+    _ecrire_session({"email": email.strip(), "refresh": r.get("refresh_token", "") if memoriser else ""})
+    return jeton
+
+
+def reprendre_session() -> str:
+    """Nouveau jeton à partir de la session mémorisée (ErreurAdmin s'il faut se reconnecter)."""
+    s = lire_session()
+    if not s.get("refresh"):
+        raise ErreurAdmin("")
+    try:
+        r = _requete(SUPABASE_URL.rstrip("/") + "/auth/v1/token?grant_type=refresh_token",
+                     {"refresh_token": s["refresh"]}, {"apikey": SUPABASE_ANON})
+    except urllib.error.HTTPError:
+        oublier_session()
+        raise ErreurAdmin("Session expirée : reconnectez-vous.")
+    except Exception as e:        # noqa: BLE001
+        raise ErreurAdmin(f"Serveur injoignable : {e}")
+    jeton = _jetons(r)
+    s["refresh"] = r.get("refresh_token", s["refresh"])
+    _ecrire_session(s)
+    return jeton
 
 
 def liste_postes(jeton: str) -> list:
@@ -261,103 +312,165 @@ def il_y_a(poste: dict, maintenant=None) -> str:
 
 # --------------------------------------------------------------------------- fenêtre administrateur
 def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
-    """Connexion puis carte des clients. postes_essai : données de démonstration (essais sans serveur)."""
+    """Connexion (mémorisée) puis carte des clients. postes_essai : données de démonstration (essais)."""
     import tkinter as tk
-    from tkinter import ttk, messagebox
-    BLEU, VERT, ROUGE, FOND = "#1b265e", "#1fa34a", "#d3243a", "#eaf4fb"
+    from tkinter import ttk
+    BLEU, BLEU2, VERT, ROUGE = "#1b265e", "#2c3c86", "#1fa34a", "#d3243a"
+    MER, TERRE, CONTOUR, GRIS = "#cfe6f5", "#f4efe2", "#8a8f99", "#5a6280"
+    POL = "Segoe UI"
 
     win = tk.Toplevel(parent) if parent is not None else tk.Tk()
     win.title("A.C.I.S — Administrateur : PC des clients")
     win.configure(bg="white")
-    etat = {"jeton": None, "postes": postes_essai or [], "sel": None}
+    try:
+        win.state("zoomed")
+    except Exception:             # noqa: BLE001
+        win.geometry("1200x760")
+    etat = {"jeton": None, "postes": postes_essai or [], "sel": None,
+            "lat": 35.0, "lon": 9.8, "ppd": None, "glisse": None, "cycle": None}
 
-    # ---- connexion
-    cadre_cnx = tk.Frame(win, bg="white", padx=24, pady=20)
-    if postes_essai is None:
-        cadre_cnx.pack(fill="both", expand=True)
-        tk.Label(cadre_cnx, text="Mode administrateur A.C.I.S", bg="white", fg=BLEU,
-                 font=("Segoe UI", 15, "bold")).pack(anchor="w")
-        tk.Label(cadre_cnx, text="Compte du serveur de présence (le mot de passe n'est jamais enregistré).",
-                 bg="white", fg="#5a6280", font=("Segoe UI", 9)).pack(anchor="w", pady=(2, 12))
-        v_mail, v_mdp = tk.StringVar(), tk.StringVar()
-        for lib, var, cache in (("E-mail", v_mail, ""), ("Mot de passe", v_mdp, "•")):
-            tk.Label(cadre_cnx, text=lib, bg="white", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-            ttk.Entry(cadre_cnx, textvariable=var, show=cache, width=36).pack(anchor="w", pady=(0, 8))
-        msg = tk.Label(cadre_cnx, text="", bg="white", fg=ROUGE, font=("Segoe UI", 9, "bold"))
-        msg.pack(anchor="w")
+    # ---- bandeau
+    bandeau = tk.Frame(win, bg=BLEU, height=56)
+    bandeau.pack(fill="x")
+    tk.Label(bandeau, text="  A.C.I.S Marine", bg=BLEU, fg="white", font=(POL, 16, "bold")).pack(side="left")
+    tk.Label(bandeau, text="  ·  PC des clients en temps réel", bg=BLEU, fg="#c9d3ff",
+             font=(POL, 12)).pack(side="left")
+    zone_cnx = tk.Frame(bandeau, bg=BLEU)
+    zone_cnx.pack(side="right", padx=12)
+    lbl_cnx = tk.Label(zone_cnx, text="", bg=BLEU, fg="#c9d3ff", font=(POL, 9))
+    lbl_cnx.pack(side="left", padx=(0, 8))
 
-        def valider(_e=None):
-            msg.config(text="Connexion…", fg=BLEU)
+    # ---- page de connexion
+    page_cnx = tk.Frame(win, bg="#eef2f8")
+    carte_cnx = tk.Frame(page_cnx, bg="white", padx=34, pady=28, highlightbackground="#dde3ef",
+                         highlightthickness=1)
+    carte_cnx.place(relx=0.5, rely=0.42, anchor="center")
+    tk.Label(carte_cnx, text="Mode administrateur", bg="white", fg=BLEU, font=(POL, 17, "bold")).pack(anchor="w")
+    tk.Label(carte_cnx, text="Compte Acis Gestion. Le mot de passe n'est jamais enregistré.", bg="white",
+             fg=GRIS, font=(POL, 9)).pack(anchor="w", pady=(2, 16))
+    sess = lire_session()
+    v_mail, v_mdp, v_mem = tk.StringVar(value=sess.get("email", "")), tk.StringVar(), tk.BooleanVar(value=True)
+    champs = []
+    for lib, var, cache in (("E-mail", v_mail, ""), ("Mot de passe", v_mdp, "•")):
+        tk.Label(carte_cnx, text=lib, bg="white", fg=BLEU, font=(POL, 10, "bold")).pack(anchor="w")
+        e = ttk.Entry(carte_cnx, textvariable=var, show=cache, width=38, font=(POL, 11))
+        e.pack(anchor="w", pady=(2, 10), ipady=3)
+        champs.append(e)
+    tk.Checkbutton(carte_cnx, text="Rester connecté sur ce PC", variable=v_mem, bg="white",
+                   activebackground="white", font=(POL, 9)).pack(anchor="w")
+    msg = tk.Label(carte_cnx, text="", bg="white", fg=ROUGE, font=(POL, 9, "bold"), wraplength=330,
+                   justify="left")
+    msg.pack(anchor="w", pady=(6, 0))
 
-            def travail():
-                try:
-                    j = connexion_admin(v_mail.get(), v_mdp.get())
-                    p = liste_postes(j)
-                    win.after(0, lambda: ouvrir_carte(j, p))
-                except ErreurAdmin as e:
-                    win.after(0, lambda: msg.config(text=str(e), fg=ROUGE))
-            threading.Thread(target=travail, daemon=True).start()
-        tk.Button(cadre_cnx, text="Se connecter", command=valider, bg=BLEU, fg="white", relief="flat",
-                  font=("Segoe UI", 11, "bold"), padx=14, pady=4).pack(anchor="w", pady=(6, 0))
-        win.bind("<Return>", valider)
+    def valider(_e=None):
+        if etat["jeton"]:
+            return
+        msg.config(text="Connexion…", fg=BLEU)
+        mail, mdp, mem = v_mail.get(), v_mdp.get(), v_mem.get()
 
-    # ---- carte + liste
-    cadre = tk.Frame(win, bg="white")
-    cv = tk.Canvas(cadre, width=620, height=640, bg=FOND, highlightthickness=0)
-    droite = tk.Frame(cadre, bg="white", padx=10, pady=8)
-    ligne_res = tk.Frame(droite, bg="white")
-    ligne_res.pack(fill="x")
-    resume = tk.Label(ligne_res, text="", bg="white", fg=BLEU, font=("Segoe UI", 12, "bold"))
-    resume.pack(side="left")
-    res_vert = tk.Label(ligne_res, text="", bg="white", fg=VERT, font=("Segoe UI", 12, "bold"))
-    res_vert.pack(side="left", padx=(10, 0))
-    res_rouge = tk.Label(ligne_res, text="", bg="white", fg=ROUGE, font=("Segoe UI", 12, "bold"))
-    res_rouge.pack(side="left", padx=(10, 0))
+        def travail():
+            try:
+                j = connexion_admin(mail, mdp, mem)
+                p = liste_postes(j)
+                win.after(0, lambda: ouvrir_carte(j, p))
+            except ErreurAdmin as e:
+                win.after(0, lambda: msg.config(text=str(e), fg=ROUGE))
+        threading.Thread(target=travail, daemon=True).start()
+    tk.Button(carte_cnx, text="Se connecter", command=valider, bg=BLEU, fg="white", relief="flat",
+              activebackground=BLEU2, activeforeground="white", font=(POL, 11, "bold"), padx=18, pady=6,
+              cursor="hand2").pack(anchor="w", pady=(12, 0))
+    win.bind("<Return>", valider)
+
+    # ---- page carte
+    page = tk.Frame(win, bg="white")
+    cote_carte = tk.Frame(page, bg=MER)
+    cote_carte.pack(side="left", fill="both", expand=True)
+    cv = tk.Canvas(cote_carte, bg=MER, highlightthickness=0, cursor="fleur")
+    cv.pack(fill="both", expand=True)
+    droite = tk.Frame(page, bg="white", width=520, padx=14, pady=12)
+    droite.pack(side="right", fill="y")
+    droite.pack_propagate(False)
+
+    cartes = tk.Frame(droite, bg="white")
+    cartes.pack(fill="x")
+
+    def tuile(titre, coul):
+        f = tk.Frame(cartes, bg="#f6f8fc", padx=12, pady=8, highlightbackground="#e3e8f2", highlightthickness=1)
+        f.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        n = tk.Label(f, text="0", bg="#f6f8fc", fg=coul, font=(POL, 22, "bold"))
+        n.pack(anchor="w")
+        tk.Label(f, text=titre, bg="#f6f8fc", fg=GRIS, font=(POL, 9, "bold")).pack(anchor="w")
+        return n
+    n_tot, n_ok, n_ko = tuile("PC", BLEU), tuile("CONNECTÉS", VERT), tuile("HORS LIGNE", ROUGE)
+
+    style = ttk.Style(win)
+    try:
+        style.configure("Admin.Treeview", rowheight=28, font=(POL, 10))
+        style.configure("Admin.Treeview.Heading", font=(POL, 10, "bold"), foreground=BLEU)
+    except Exception:             # noqa: BLE001
+        pass
     colonnes = ("etat", "nom", "ville", "vu", "version")
-    arbre = ttk.Treeview(droite, columns=colonnes, show="headings", height=18)
-    for c, t, l in (("etat", "", 30), ("nom", "Client", 150), ("ville", "Ville", 100),
-                    ("vu", "Dernier signal", 130), ("version", "Version", 95)):
-        arbre.heading(c, text=t)
-        arbre.column(c, width=l, anchor="w")
+    cadre_liste = tk.Frame(droite, bg="white")
+    cadre_liste.pack(fill="both", expand=True, pady=(12, 8))
+    arbre = ttk.Treeview(cadre_liste, columns=colonnes, show="headings", style="Admin.Treeview")
+    for c, t, l in (("etat", "", 28), ("nom", "Client", 170), ("ville", "Ville", 95),
+                    ("vu", "Dernier signal", 120), ("version", "Version", 70)):
+        arbre.heading(c, text=t, anchor="w")
+        arbre.column(c, width=l, anchor="w", stretch=(c == "nom"))
+    barre = ttk.Scrollbar(cadre_liste, orient="vertical", command=arbre.yview)
+    arbre.configure(yscrollcommand=barre.set)
+    arbre.pack(side="left", fill="both", expand=True)
+    barre.pack(side="right", fill="y")
     arbre.tag_configure("vert", foreground=VERT)
     arbre.tag_configure("rouge", foreground=ROUGE)
-    arbre.pack(fill="both", expand=True, pady=(6, 6))
-    fiche = tk.Label(droite, text="Cliquez un point ou une ligne.", bg="white", justify="left", anchor="w",
-                     font=("Segoe UI", 10), wraplength=480)
+    arbre.tag_configure("pair", background="#f7f9fd")
+
+    fiche = tk.Frame(droite, bg="#f6f8fc", padx=12, pady=10, highlightbackground="#e3e8f2", highlightthickness=1)
     fiche.pack(fill="x")
+    fiche_titre = tk.Label(fiche, text="Cliquez un point ou une ligne", bg="#f6f8fc", fg=BLEU,
+                           font=(POL, 12, "bold"), anchor="w", justify="left")
+    fiche_titre.pack(fill="x")
+    fiche_txt = tk.Label(fiche, text="Molette : zoom · glisser : déplacer · double-clic sur une ligne : aller au PC",
+                         bg="#f6f8fc", fg=GRIS, font=(POL, 10), anchor="w", justify="left", wraplength=470)
+    fiche_txt.pack(fill="x", pady=(4, 0))
     bas = tk.Frame(droite, bg="white")
-    bas.pack(fill="x", pady=(8, 0))
-    maj_lbl = tk.Label(bas, text="", bg="white", fg="#5a6280", font=("Segoe UI", 9))
+    bas.pack(fill="x", pady=(10, 0))
+    maj_lbl = tk.Label(bas, text="", bg="white", fg=GRIS, font=(POL, 9))
     maj_lbl.pack(side="right")
 
-    # projection simple (Tunisie et alentours), côtes de la carte du programme
-    LAT0, LAT1, LON0, LON1 = 30.0, 38.2, 6.8, 12.6
-    W, H = 620, 640
-
-    def xy(la, lo):
-        return (lo - LON0) / (LON1 - LON0) * W, (LAT1 - la) / (LAT1 - LAT0) * H
-
+    # ---- carte : projection simple, zoom (molette / boutons) et déplacement (glisser)
     try:
         import visionneuse
         terres, frontieres = visionneuse.lire_cotes()
     except Exception:             # noqa: BLE001
-        terres, frontieres = [], []
+        visionneuse, terres, frontieres = None, [], []
 
-    def fond():
-        cv.delete("all")
-        for poly in terres:
-            pts = [c for la, lo in poly for c in xy(la, lo)]
-            if len(pts) >= 6:
-                cv.create_polygon(pts, fill="#f4efe2", outline="#8a8f99", width=1)
-        for ligne in frontieres:
-            pts = [c for la, lo in ligne for c in xy(la, lo)]
-            if len(pts) >= 4:
-                cv.create_line(pts, fill="#9aa0ab", dash=(4, 3))
+    boites = [(min(a for a, _ in q), max(a for a, _ in q), min(b for _, b in q), max(b for _, b in q))
+              if q else (0, 0, 0, 0) for q in terres]
 
-    def visionneuse_pos(la, lo):
+    def taille():
+        return max(cv.winfo_width(), 200), max(cv.winfo_height(), 200)
+
+    def vue_tunisie():
+        w, h = taille()
+        etat["ppd"] = min(w / 6.4, h / 8.6)            # toute la Tunisie
+        etat["lat"], etat["lon"] = 34.1, 9.9
+
+    def xy(la, lo):
+        w, h = taille()
+        k = etat["ppd"]
+        kx = k * math.cos(math.radians(etat["lat"]))
+        return w / 2 + (lo - etat["lon"]) * kx, h / 2 - (la - etat["lat"]) * k
+
+    def latlon(x, y):
+        w, h = taille()
+        k = etat["ppd"]
+        kx = k * math.cos(math.radians(etat["lat"]))
+        return etat["lat"] - (y - h / 2) / k, etat["lon"] + (x - w / 2) / kx
+
+    def fmt_pos(la, lo):
         try:
-            import visionneuse
-            return visionneuse.position(la, lo)          # 34°44,5'N 10°45,9'E
+            return visionneuse.position(la, lo)
         except Exception:         # noqa: BLE001
             return f"{la:.4f}, {lo:.4f}"
 
@@ -365,110 +478,224 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         n = p.get("nom") or "(sans nom)"
         return f"{n} · n°{p['numero']}" if p.get("numero") else n
 
-    def montrer(p):
-        etat["sel"] = p.get("pc")
-        ok = en_ligne(p)
-        pos = f"{p.get('ville') or '?'}, {p.get('pays') or ''}".strip(", ")
-        fiche.config(text=(f"{'● CONNECTÉ' if ok else '● HORS LIGNE'} — {nom_de(p)}\n"
-                           f"Dernier signal : {il_y_a(p)}\nVille (par Internet) : {pos}\n"
-                           f"Position : {visionneuse_pos(p['lat'], p['lon']) if p.get('lat') is not None else '?'}\n"
-                           f"Version : {p.get('version') or '?'}   ·   PC : {p.get('machine') or '?'}\n"
-                           f"Empreinte du code : {p.get('empreinte') or '—'}"),
-                     fg=VERT if ok else ROUGE)
-        dessiner()
-
     def bulle(e, p):
-        """Survol d'un point : nom, état, position et dernier signal."""
         cv.delete("bulle")
         ok = en_ligne(p)
-        la, lo = p.get("lat"), p.get("lon")
-        pos = f"{visionneuse_pos(la, lo)}" if la is not None and lo is not None else "position inconnue"
+        pos = fmt_pos(p["lat"], p["lon"]) if p.get("lat") is not None else "position inconnue"
         texte = (f"{nom_de(p)}\n{'● Connecté' if ok else '● Hors ligne'} — {il_y_a(p)}\n"
                  f"{p.get('ville') or '?'}, {p.get('pays') or ''}\n{pos}")
-        x, y = cv.canvasx(e.x) + 14, cv.canvasy(e.y) + 10
-        t = cv.create_text(x + 8, y + 6, text=texte, anchor="nw", font=("Segoe UI", 9, "bold"),
+        w, h = taille()
+        t = cv.create_text(e.x + 22, e.y + 16, text=texte, anchor="nw", font=(POL, 10, "bold"),
                            fill=VERT if ok else ROUGE, tags="bulle")
         x0, y0, x1, y1 = cv.bbox(t)
-        if x1 + 6 > W:                               # près du bord droit : bulle à gauche du curseur
-            cv.move(t, -(x1 - x0) - 40, 0)
-            x0, y0, x1, y1 = cv.bbox(t)
-        if y1 + 6 > H:
-            cv.move(t, 0, -(y1 - y0) - 30)
-            x0, y0, x1, y1 = cv.bbox(t)
-        r = cv.create_rectangle(x0 - 6, y0 - 4, x1 + 6, y1 + 4, fill="white", outline="#9aa0ab", tags="bulle")
+        if x1 + 8 > w:
+            cv.move(t, -(x1 - x0) - 50, 0)
+        if y1 + 8 > h:
+            cv.move(t, 0, -(y1 - y0) - 40)
+        x0, y0, x1, y1 = cv.bbox(t)
+        r = cv.create_rectangle(x0 - 8, y0 - 6, x1 + 8, y1 + 6, fill="white", outline="#c3cad8", tags="bulle")
         cv.tag_lower(r, t)
 
     def dessiner():
-        fond()
+        if etat["ppd"] is None:
+            vue_tunisie()
+        cv.delete("all")
+        w, h = taille()
+        la0, lo0 = latlon(0, h)
+        la1, lo1 = latlon(w, 0)
+        for poly, (a0, a1, b0, b1) in zip(terres, boites):
+            if a1 < la0 - 0.5 or a0 > la1 + 0.5 or b1 < lo0 - 0.5 or b0 > lo1 + 0.5:
+                continue                                   # hors de la vue
+            pts = [c for la, lo in poly for c in xy(la, lo)]
+            if len(pts) >= 6:
+                cv.create_polygon(pts, fill=TERRE, outline=CONTOUR, width=1)
+        for ligne in frontieres:
+            pts = [c for la, lo in ligne for c in xy(la, lo)]
+            if len(pts) >= 4:
+                cv.create_line(pts, fill="#a7adb8", dash=(5, 3))
         postes = etat["postes"]
         groupes = {}
-        for p in postes:          # plusieurs PC dans la même ville : léger décalage pour tous les voir
+        for p in postes:
             if p.get("lat") is None or p.get("lon") is None:
                 continue
-            cle = (round(p["lat"], 2), round(p["lon"], 2))
-            groupes.setdefault(cle, []).append(p)
+            groupes.setdefault((round(p["lat"], 3), round(p["lon"], 3)), []).append(p)
+        r0 = 8 if etat["ppd"] < 150 else 10
         for (la, lo), liste in groupes.items():
             x, y = xy(la, lo)
             for i, p in enumerate(sorted(liste, key=en_ligne)):
-                dx = (i % 4) * 13 - (min(len(liste), 4) - 1) * 6.5
-                dy = (i // 4) * 13
-                coul = VERT if en_ligne(p) else ROUGE
-                r = 9 if p.get("pc") == etat["sel"] else 7
+                dx = (i % 4) * (2 * r0 + 4) - (min(len(liste), 4) - 1) * (r0 + 2)
+                dy = (i // 4) * (2 * r0 + 4)
+                ok = en_ligne(p)
+                coul = VERT if ok else ROUGE
+                r = r0 + 3 if p.get("pc") == etat["sel"] else r0
+                if ok:
+                    cv.create_oval(x + dx - r - 5, y + dy - r - 5, x + dx + r + 5, y + dy + r + 5,
+                                   outline=coul, width=2)
                 o = cv.create_oval(x + dx - r, y + dy - r, x + dx + r, y + dy + r, fill=coul,
-                                   outline="#ffffff", width=2)
+                                   outline="white", width=2)
                 cv.tag_bind(o, "<Button-1>", lambda _e, p=p: montrer(p))
-                cv.tag_bind(o, "<Enter>", lambda e, p=p: bulle(e, p))
-                cv.tag_bind(o, "<Leave>", lambda _e: cv.delete("bulle"))
-            cv.create_text(x + 12, y - 12, text=liste[0].get("ville") or "", anchor="w",
-                           fill=BLEU, font=("Segoe UI", 9, "bold"))
-        n_ok = sum(1 for p in postes if en_ligne(p))
-        resume.config(text=f"{len(postes)} PC  ·")
-        res_vert.config(text=f"● {n_ok} connecté(s)")
-        res_rouge.config(text=f"● {len(postes) - n_ok} hors ligne")
-        arbre.delete(*arbre.get_children())
-        for p in postes:
-            ok = en_ligne(p)
-            arbre.insert("", "end", iid=p.get("pc") or str(id(p)), tags=("vert" if ok else "rouge",),
-                         values=("●", nom_de(p), p.get("ville") or "?", il_y_a(p), p.get("version") or "?"))
-        maj_lbl.config(text=f"Actualisé à {dt.datetime.now():%H:%M:%S}")
+                cv.tag_bind(o, "<Enter>", lambda e, p=p: (cv.config(cursor="hand2"), bulle(e, p)))
+                cv.tag_bind(o, "<Leave>", lambda _e: (cv.config(cursor="fleur"), cv.delete("bulle")))
+            cv.create_text(x + r0 + 8, y - r0 - 6, text=liste[0].get("ville") or "", anchor="w",
+                           fill=BLEU, font=(POL, 10, "bold"))
+        # échelle de zoom
+        cv.create_text(12, h - 12, anchor="sw", fill=GRIS, font=(POL, 9),
+                       text=f"Zoom ×{etat['ppd'] / (min(w / 6.4, h / 8.6)):.1f}")
 
-    def choix(_e=None):
+    def remplir_liste():
+        postes = etat["postes"]
+        ok = sum(1 for p in postes if en_ligne(p))
+        n_tot.config(text=str(len(postes)))
+        n_ok.config(text=str(ok))
+        n_ko.config(text=str(len(postes) - ok))
+        sel = arbre.selection()
+        arbre.delete(*arbre.get_children())
+        for i, p in enumerate(sorted(postes, key=lambda p: (not en_ligne(p), p.get("nom") or ""))):
+            enl = en_ligne(p)
+            tags = ("vert" if enl else "rouge",) + (("pair",) if i % 2 else ())
+            arbre.insert("", "end", iid=p.get("pc") or str(id(p)), tags=tags,
+                         values=("●", nom_de(p), p.get("ville") or "?", il_y_a(p), p.get("version") or "?"))
+        if sel and arbre.exists(sel[0]):
+            arbre.selection_set(sel[0])
+        maj_lbl.config(text=f"Actualisé à {dt.datetime.now():%H:%M:%S}", fg=GRIS)
+
+    def tout():
+        dessiner()
+        remplir_liste()
+
+    def montrer(p, centrer=False):
+        etat["sel"] = p.get("pc")
+        ok = en_ligne(p)
+        pos = f"{p.get('ville') or '?'}, {p.get('pays') or ''}".strip(", ")
+        fiche_titre.config(text=f"{'● CONNECTÉ' if ok else '● HORS LIGNE'}  {nom_de(p)}",
+                           fg=VERT if ok else ROUGE)
+        fiche_txt.config(text=(f"Dernier signal : {il_y_a(p)}\nVille (par Internet) : {pos}\n"
+                               f"Position : {fmt_pos(p['lat'], p['lon']) if p.get('lat') is not None else '?'}\n"
+                               f"Version : {p.get('version') or '?'}   ·   PC : {p.get('machine') or '?'}\n"
+                               f"Empreinte du code : {p.get('empreinte') or '—'}"), fg="#2a2f45")
+        if centrer and p.get("lat") is not None:
+            etat["lat"], etat["lon"] = p["lat"], p["lon"]
+            w, h = taille()
+            etat["ppd"] = max(etat["ppd"] or 0, min(w / 6.4, h / 8.6) * 6)
+        dessiner()
+
+    def p_de_ligne():
         s = arbre.selection()
         if s:
             for p in etat["postes"]:
                 if (p.get("pc") or str(id(p))) == s[0]:
-                    montrer(p)
-                    break
-    arbre.bind("<<TreeviewSelect>>", choix)
+                    return p
+        return None
+    arbre.bind("<<TreeviewSelect>>", lambda _e: (lambda p: p and montrer(p))(p_de_ligne()))
+    arbre.bind("<Double-1>", lambda _e: (lambda p: p and montrer(p, centrer=True))(p_de_ligne()))
 
+    def zoom(facteur, x=None, y=None):
+        w, h = taille()
+        x = w / 2 if x is None else x
+        y = h / 2 if y is None else y
+        la, lo = latlon(x, y)
+        base = min(w / 6.4, h / 8.6)
+        etat["ppd"] = min(max(etat["ppd"] * facteur, base * 0.6), base * 120)
+        la2, lo2 = latlon(x, y)                        # le point sous la souris reste en place
+        etat["lat"] += la - la2
+        etat["lon"] += lo - lo2
+        dessiner()
+
+    def molette(e):
+        d = e.delta if getattr(e, "delta", 0) else (120 if getattr(e, "num", 0) == 4 else -120)
+        zoom(1.25 if d > 0 else 0.8, e.x, e.y)
+    cv.bind("<MouseWheel>", molette)
+    cv.bind("<Button-4>", molette)
+    cv.bind("<Button-5>", molette)
+
+    def debut(e):
+        etat["glisse"] = (e.x, e.y, etat["lat"], etat["lon"])
+
+    def glisser(e):
+        g = etat["glisse"]
+        if not g:
+            return
+        k = etat["ppd"]
+        kx = k * math.cos(math.radians(g[2]))
+        etat["lat"] = g[2] + (e.y - g[1]) / k
+        etat["lon"] = g[3] - (e.x - g[0]) / kx
+        dessiner()
+    cv.bind("<ButtonPress-1>", debut, add="+")
+    cv.bind("<B1-Motion>", glisser)
+    cv.bind("<ButtonRelease-1>", lambda _e: etat.update(glisse=None))
+    cv.bind("<Configure>", lambda _e: dessiner())
+
+    outils = tk.Frame(cote_carte, bg=MER)
+    outils.place(x=12, y=12)
+    for txt, cmd in (("+", lambda: zoom(1.5)), ("−", lambda: zoom(1 / 1.5)),
+                     ("Tunisie", lambda: (vue_tunisie(), dessiner()))):
+        tk.Button(outils, text=txt, command=cmd, bg="white", fg=BLEU, relief="flat", cursor="hand2",
+                  font=(POL, 12 if len(txt) == 1 else 9, "bold"), width=3 if len(txt) == 1 else 8,
+                  highlightbackground="#c3cad8", highlightthickness=1).pack(pady=(0, 4), anchor="w")
+
+    # ---- actualisation
     def actualiser():
         if etat["jeton"] is None:
-            dessiner()
+            tout()
             return
 
         def travail():
             try:
-                p = liste_postes(etat["jeton"])
-                win.after(0, lambda: (etat.update(postes=p), dessiner()))
+                try:
+                    p = liste_postes(etat["jeton"])
+                except ErreurAdmin:
+                    etat["jeton"] = reprendre_session()     # jeton expiré (1 h) : renouvelé sans mot de passe
+                    p = liste_postes(etat["jeton"])
+                win.after(0, lambda: (etat.update(postes=p), tout()))
             except ErreurAdmin as e:
-                win.after(0, lambda: maj_lbl.config(text=str(e), fg=ROUGE))
+                win.after(0, lambda: maj_lbl.config(text=str(e) or "Reconnectez-vous", fg=ROUGE))
         threading.Thread(target=travail, daemon=True).start()
 
     def cycle():
         actualiser()
-        win.after(30000, cycle)                      # toutes les 30 s
+        etat["cycle"] = win.after(30000, cycle)                    # toutes les 30 s
 
-    ttk.Button(bas, text="⟳ Actualiser", command=actualiser).pack(side="left")
+    tk.Button(bas, text="⟳  Actualiser", command=actualiser, bg=BLEU, fg="white", relief="flat",
+              font=(POL, 10, "bold"), padx=12, pady=3, cursor="hand2").pack(side="left")
+
+    def deconnecter():
+        oublier_session()
+        etat["jeton"] = None
+        if etat["cycle"]:
+            win.after_cancel(etat["cycle"])
+        page.pack_forget()
+        btn_deco.pack_forget()
+        lbl_cnx.config(text="")
+        v_mdp.set("")
+        msg.config(text="")
+        page_cnx.pack(fill="both", expand=True)
+    btn_deco = tk.Button(zone_cnx, text="Se déconnecter", command=deconnecter, bg=BLEU2, fg="white",
+                         relief="flat", font=(POL, 9, "bold"), padx=10, cursor="hand2")
 
     def ouvrir_carte(jeton, postes):
         etat.update(jeton=jeton, postes=postes)
-        cadre_cnx.pack_forget()
-        cadre.pack(fill="both", expand=True)
-        cv.pack(side="left")
-        droite.pack(side="left", fill="both", expand=True)
-        dessiner()
-        win.after(30000, cycle)
+        page_cnx.pack_forget()
+        page.pack(fill="both", expand=True)
+        if jeton:
+            lbl_cnx.config(text=lire_session().get("email", ""))
+            btn_deco.pack(side="left")
+        win.after(50, tout)
+        etat["cycle"] = win.after(30000, cycle)
 
     if postes_essai is not None:
         ouvrir_carte(None, postes_essai)
+    else:
+        page_cnx.pack(fill="both", expand=True)
+        (champs[1] if v_mail.get() else champs[0]).focus_set()
+        if sess.get("refresh"):                     # session mémorisée : pas de mot de passe à retaper
+            msg.config(text="Reconnexion automatique…", fg=BLEU)
+
+            def auto():
+                try:
+                    j = reprendre_session()
+                    p = liste_postes(j)
+                    win.after(0, lambda: ouvrir_carte(j, p))
+                except ErreurAdmin as e:
+                    win.after(0, lambda: msg.config(text=str(e) or "Entrez votre mot de passe.", fg=ROUGE))
+            threading.Thread(target=auto, daemon=True).start()
     return win
