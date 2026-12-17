@@ -305,8 +305,14 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
     cadre = tk.Frame(win, bg="white")
     cv = tk.Canvas(cadre, width=620, height=640, bg=FOND, highlightthickness=0)
     droite = tk.Frame(cadre, bg="white", padx=10, pady=8)
-    resume = tk.Label(droite, text="", bg="white", fg=BLEU, font=("Segoe UI", 12, "bold"), anchor="w")
-    resume.pack(fill="x")
+    ligne_res = tk.Frame(droite, bg="white")
+    ligne_res.pack(fill="x")
+    resume = tk.Label(ligne_res, text="", bg="white", fg=BLEU, font=("Segoe UI", 12, "bold"))
+    resume.pack(side="left")
+    res_vert = tk.Label(ligne_res, text="", bg="white", fg=VERT, font=("Segoe UI", 12, "bold"))
+    res_vert.pack(side="left", padx=(10, 0))
+    res_rouge = tk.Label(ligne_res, text="", bg="white", fg=ROUGE, font=("Segoe UI", 12, "bold"))
+    res_rouge.pack(side="left", padx=(10, 0))
     colonnes = ("etat", "nom", "ville", "vu", "version")
     arbre = ttk.Treeview(droite, columns=colonnes, show="headings", height=18)
     for c, t, l in (("etat", "", 30), ("nom", "Client", 150), ("ville", "Ville", 100),
@@ -363,7 +369,7 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         etat["sel"] = p.get("pc")
         ok = en_ligne(p)
         pos = f"{p.get('ville') or '?'}, {p.get('pays') or ''}".strip(", ")
-        fiche.config(text=(f"{'🟢 CONNECTÉ' if ok else '🔴 HORS LIGNE'} — {nom_de(p)}\n"
+        fiche.config(text=(f"{'● CONNECTÉ' if ok else '● HORS LIGNE'} — {nom_de(p)}\n"
                            f"Dernier signal : {il_y_a(p)}\nVille (par Internet) : {pos}\n"
                            f"Position : {visionneuse_pos(p['lat'], p['lon']) if p.get('lat') is not None else '?'}\n"
                            f"Version : {p.get('version') or '?'}   ·   PC : {p.get('machine') or '?'}\n"
@@ -416,7 +422,9 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
             cv.create_text(x + 12, y - 12, text=liste[0].get("ville") or "", anchor="w",
                            fill=BLEU, font=("Segoe UI", 9, "bold"))
         n_ok = sum(1 for p in postes if en_ligne(p))
-        resume.config(text=f"{len(postes)} PC   ·   🟢 {n_ok} connecté(s)   ·   🔴 {len(postes) - n_ok} hors ligne")
+        resume.config(text=f"{len(postes)} PC  ·")
+        res_vert.config(text=f"● {n_ok} connecté(s)")
+        res_rouge.config(text=f"● {len(postes) - n_ok} hors ligne")
         arbre.delete(*arbre.get_children())
         for p in postes:
             ok = en_ligne(p)
