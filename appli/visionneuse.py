@@ -435,6 +435,26 @@ class Grille:
         return None
 
 
+_LUS = {}
+
+
+def lire(chemin: str) -> "Donnees":
+    """Donnees(chemin), gardé en mémoire : le même fichier n'est décodé qu'une fois (l'ouverture du programme
+    le lisait deux fois : contrôle puis affichage — 18/12, ouverture lente)."""
+    try:
+        st = os.stat(chemin)
+        cle = (os.path.abspath(chemin), st.st_mtime, st.st_size)
+    except OSError:
+        return Donnees(chemin)
+    d = _LUS.get(cle)
+    if d is None:
+        d = Donnees(chemin)
+        if len(_LUS) >= 2:
+            _LUS.clear()
+        _LUS[cle] = d
+    return d
+
+
 class DonneesVides:
     """Pas encore de fichier météo (1er lancement, fichier abîmé) : la carte s'ouvre quand même (côtes, lune,
     soleil, bouton Télécharger) et se remplit dès qu'un fichier arrive (Visionneuse.charger)."""
@@ -1044,7 +1064,7 @@ class Visionneuse:
         self.tk = tk
         self.ttk = ttk
         self.hote = hote or {}
-        self.d = Donnees(chemin) if chemin else DonneesVides()     # sans fichier : carte vide, prête à se remplir
+        self.d = lire(chemin) if chemin else DonneesVides()        # sans fichier : carte vide, prête à se remplir
         self.terres, self.frontieres = lire_cotes()
         self.precision, self.marges = {}, {}
         self.version = version
@@ -1393,7 +1413,7 @@ class Visionneuse:
     def charger(self, chemin: str):
         """Nouveau fichier météo (après un téléchargement) : la carte se met à jour sans se fermer.
         chemin None : carte vidée (abonnement suspendu)."""
-        d = Donnees(chemin) if chemin else DonneesVides()
+        d = lire(chemin) if chemin else DonneesVides()
         self.d = d
         self._img = self._img_cle = None
         self._lune_cache = {}

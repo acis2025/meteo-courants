@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import itertools
 import struct
 
 # (discipline, catégorie, numéro) -> (code court, libellé, unité)
@@ -96,11 +97,17 @@ def _signe(v: int, nbits: int) -> int:
     return -(v & (m - 1)) if v & m else v
 
 
+_BITS = [tuple((o >> (7 - k)) & 1 for k in range(8)) for o in range(256)]
+
+
 def _depaqueter(donnees: bytes, n: int, nbits: int) -> list:
     """n entiers de nbits bits, à la suite (big-endian). Par blocs de 8 valeurs (= nbits octets) :
     des petits entiers au lieu d'un énorme (beaucoup plus rapide, surtout sur téléphone)."""
     if nbits == 0:
         return [0] * n
+    if nbits == 1:                                  # masque terre/mer : table des 8 bits de chaque octet
+        out = [b for o in donnees[:(n + 7) // 8] for b in _BITS[o]]
+        return out[:n]
     if nbits == 8:
         return list(donnees[:n])
     if nbits == 16:
@@ -179,8 +186,10 @@ def lire_message(b: bytes, debut: int, longueur: int) -> Champ:
     total = ni * nj
     if s6 is not None and s6[5] == 0:
         bits = _depaqueter(s6[6:], total, 1)
-        it = iter(vals)
-        vals = [next(it) if bit else None for bit in bits]
+        plein = [None] * total                      # on remplit seulement les points présents (plus rapide)
+        for i, v in zip(itertools.compress(range(total), bits), vals):
+            plein[i] = v
+        vals = plein
     elif len(vals) != total:
         raise ErreurGrib("nombre de points incohérent")
 

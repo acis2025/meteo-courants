@@ -11,7 +11,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612181225** (18/12 12:25) — présence des PC (signal toutes les 30 s, position par Internet) + carte Administrateur (Ctrl+Maj+A) |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612181400** (18/12 14:00) — ouverture plus rapide (fichier météo lu une seule fois) |
 | Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; même version dans les kits FLASH du Dell (refaits le 30/11) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
@@ -43,6 +43,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 ## Journal (le plus récent en haut)
 
+- **18/12 14:00 — chat claude.ai** : publié **202612181400** (accord : « publie l'ouverture plus rapide ») : à l'ouverture le fichier météo était décodé deux fois (contrôle `afficher` puis `ouvrir`) → `visionneuse.lire()` garde le décodage en mémoire (clé chemin+date+taille) ; `grib2` : masque terre/mer décodé par table (≈10 % plus rapide), valeurs vérifiées identiques sur Tunisie_complet_20261218_1254 et Marée.
 - **18/12 12:25 — chat claude.ai** : publié **202612181225** (accord : « publie la carte… ») : carte Administrateur — fond Europe/Afrique du Nord (`appli/monde_europe.json`, Natural Earth 50 m allégé), zoom arrière jusqu'à l'Europe, bouton « Tous les PC », étiquettes sans chevauchement (« Paris (2) »), avertissement si position hors Tunisie (Starlink/VPN → ville du fournisseur), clic droit (trajectoire 24 h/7 j/30 j, centrer, mettre à jour), clavier +/− et flèches. `serveur_presence/trace.sql` appliqué le 18/12 13:51 (table `meteo_trace` + déclencheur) : premiers points enregistrés.
 - **18/12 11:05 — chat claude.ai** : publié **202612181105** (accord : « publie le curseur de la frise ») : curseur de la frise bleu foncé à cœur blanc + pointe (le jaune se confondait avec la bande colorée). Mise à jour à distance « Mettre à jour ce PC » confirmée par l'utilisateur sur son PC.
 - **18/12 11:00 — chat claude.ai** : publié **202612181100** (accord : « publie la frise corrigée ») : la frise suit le point survolé/cliqué (vent de CE point heure par heure), sinon médiane de la mer visible (au lieu du 90e centile) ; jours écrits DANS la bande colorée (plus de F4/F6).

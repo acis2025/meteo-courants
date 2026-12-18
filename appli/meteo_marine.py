@@ -863,7 +863,7 @@ def interface() -> None:
         candidats = ([f] if f else []) + [g for g in fichiers_meteo(lire_ui()["dossier"]) if g != f]
         for g in candidats:
             try:
-                visionneuse.Donnees(g)                 # le fichier se lit-il ?
+                (visionneuse.lire if hasattr(visionneuse, "lire") else visionneuse.Donnees)(g)   # se lit-il ? (gardé en mémoire)
             except Exception as e:                     # noqa: BLE001
                 log(f"{os.path.basename(g)} : {e}")
                 ecarter(g)
