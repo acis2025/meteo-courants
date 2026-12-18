@@ -790,6 +790,9 @@ class _Frise:
         import tkinter as tk
         self.vis = vis
         self.k = 0
+        self._cache_vent = (None, None)              # (clé, [force du vent par échéance])
+        self._points = {}                            # nœuds de mer visibles, par forme de grille
+        self._table_vent, self._indice_vent = palette(ECH_VENT_XY)
         self.cv = tk.Canvas(parent, height=S(48), bg="#eef0f6", highlightthickness=0, cursor="hand2")
         self.cv.bind("<Configure>", lambda e: self.dessiner())
         self.cv.bind("<Button-1>", self._clic)
@@ -823,28 +826,110 @@ class _Frise:
         if k != self.k:
             self.vis.aller(k)
 
+    def _vents(self):
+        """Force du vent « du moment » à chaque échéance sur la mer visible à l'écran (90 % des points en dessous),
+        en nœuds — pour colorer la frise comme XyGrib : on voit d'un coup d'œil les jours de vent."""
+        d, v = self.vis.d, self.vis
+        try:
+            la_a, lo_a = v.geo(0, v.H)
+            la_b, lo_b = v.geo(v.W, 0)
+        except Exception:                            # noqa: BLE001
+            return None
+        cle = (id(d), len(d.echeances), round(la_a, 1), round(la_b, 1), round(lo_a, 1), round(lo_b, 1))
+        if self._cache_vent[0] == cle:
+            return self._cache_vent[1]
+        forces = []
+        for e in d.echeances:
+            ch = d.par.get(e, {})
+            u, w = ch.get("UGRD"), ch.get("VGRD")
+            if u is None or w is None or len(u.valeurs) != len(w.valeurs):
+                forces.append(None)
+                continue
+            forme = (u.ni, u.nj, round(u.lat1, 3), round(u.lon1, 3), round(u.dlat, 4), round(u.dlon, 4), cle[2:])
+            pts = self._points.get(forme)
+            if pts is None:
+                pas = max(1, int(math.sqrt(u.ni * u.nj / 3000)) )
+                pts = []
+                for j in range(0, u.nj, pas):
+                    la = u.lat1 + j * u.dlat
+                    if not (min(la_a, la_b) <= la <= max(la_a, la_b)):
+                        continue
+                    for i in range(0, u.ni, pas):
+                        lo = u.lon1 + i * u.dlon
+                        if lo > 180:
+                            lo -= 360
+                        if min(lo_a, lo_b) <= lo <= max(lo_a, lo_b) and d.est_mer(la, lo):
+                            pts.append(j * u.ni + i)
+                if len(pts) > 400:
+                    pts = pts[::len(pts) // 400 + 1]
+                if len(self._points) > 20:
+                    self._points.clear()
+                self._points[forme] = pts
+            vals = sorted(math.hypot(u.valeurs[n], w.valeurs[n]) * KT for n in pts
+                          if u.valeurs[n] is not None and w.valeurs[n] is not None)
+            forces.append(vals[int(0.9 * (len(vals) - 1))] if vals else None)
+        self._cache_vent = (cle, forces)
+        return forces
+
     def dessiner(self):
         cv = self.cv
         cv.delete("all")
         L = cv.winfo_width()
         if L < S(60):
             return
-        haut, bas = S(19), S(31)                     # la bande des jours
+        haut, bas = S(18), S(33)                     # la bande des jours (colorée par le vent)
         if self.vis.d.vide or len(self.vis.d.echeances) < 2:
             cv.create_rectangle(S(12), haut, L - S(12), bas, fill="#dfe3f2", outline="")
             cv.create_text(L / 2, (haut + bas) / 2, text="Pas encore de météo", fill="#6b7290",
                            font=("Segoe UI", 9, "bold"))
             return
         heures, t0, t1 = self._bornes()
+        # bande colorée par la force du vent (palette de la carte) : les jours de vent sautent aux yeux
+        try:
+            forces = self._vents()
+        except Exception:                            # noqa: BLE001
+            forces = None
+        if forces and any(f is not None for f in forces):
+            xs = [self._x(t, t0, t1) for t in heures]
+            # dégradé continu : la force est interpolée entre deux prévisions, colonne par colonne
+            pas_px = max(2, S(2))
+            x, i = xs[0], 0
+            while x < xs[-1]:
+                while i < len(xs) - 2 and xs[i + 1] <= x:
+                    i += 1
+                fa, fb = forces[i], forces[i + 1]
+                if fa is None or fb is None:
+                    f = fa if fb is None else fb
+                else:
+                    f = fa + (fb - fa) * (x - xs[i]) / max(1e-6, xs[i + 1] - xs[i])
+                coul = "#dfe3f2" if f is None else self._table_vent[self._indice_vent(f)]
+                cv.create_rectangle(x, haut, x + pas_px, bas, fill=coul, outline="")
+                x += pas_px
+            cv.create_rectangle(xs[0], haut, xs[-1], bas, outline="#4a5170", width=1)
+        else:
+            forces = None
         # jours : bandes alternées, nom du jour au-dessus, heures dessous
         jour = t0.replace(hour=0, minute=0, second=0, microsecond=0)
         n = 0
         while jour <= t1:
             fin = jour + dt.timedelta(days=1)
             xa, xb = self._x(max(jour, t0), t0, t1), self._x(min(fin, t1), t0, t1)
-            cv.create_rectangle(xa, haut, xb, bas, fill="#d3d9ee" if n % 2 else "#e6e9f5", outline="")
+            if forces is None:
+                cv.create_rectangle(xa, haut, xb, bas, fill="#d3d9ee" if n % 2 else "#e6e9f5", outline="")
             if jour > t0:
-                cv.create_line(xa, S(2), xa, bas + S(4), fill="#8a90a8")
+                if forces:
+                    cv.create_line(xa, S(2), xa, haut, fill="#4a5170", width=max(1, S(1)))
+                    cv.create_line(xa, haut, xa, bas, fill="#ffffff", width=max(2, S(2)))
+                    cv.create_line(xa, bas, xa, bas + S(4), fill="#4a5170", width=max(1, S(1)))
+                else:
+                    cv.create_line(xa, S(2), xa, bas + S(4), fill="#8a90a8")
+            if forces and xb - xa >= S(34):          # force maximale du jour, écrite dans la bande : « F6 »
+                du_jour = [f for t, f in zip(heures, forces) if f is not None and jour <= t < fin]
+                if du_jour:
+                    fmax = max(du_jour)
+                    bf = sum(1 for lim in BEAUFORT_LIM if fmax >= lim)
+                    cv.create_text((xa + xb) / 2, (haut + bas) / 2, text=f"F{bf}",
+                                   fill="#ffffff" if fmax >= 31 else "#1b265e", font=("Segoe UI", 8, "bold"))
             largeur = xb - xa
             if largeur >= S(46):
                 txt = f"{JOURS[jour.weekday()]} {jour.day}"
@@ -1819,6 +1904,11 @@ class Visionneuse:
         cv = self.cv
         cv.delete("all")
         st = self.st
+        if not rapide and getattr(self, "curseur", None) is not None:
+            try:                                     # la frise suit la zone affichée (vent de la mer visible)
+                self.curseur.dessiner()
+            except Exception:                        # noqa: BLE001
+                pass
         fond_cv = st["hors"] or st["mer"]
         if cv.cget("bg") != fond_cv:
             cv.configure(bg=fond_cv)
