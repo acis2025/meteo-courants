@@ -11,7 +11,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612181105** (18/12 11:05) — présence des PC (signal toutes les 30 s, position par Internet) + carte Administrateur (Ctrl+Maj+A) |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612181225** (18/12 12:25) — présence des PC (signal toutes les 30 s, position par Internet) + carte Administrateur (Ctrl+Maj+A) |
 | Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; même version dans les kits FLASH du Dell (refaits le 30/11) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
@@ -43,6 +43,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 ## Journal (le plus récent en haut)
 
+- **18/12 12:25 — chat claude.ai** : publié **202612181225** (accord : « publie la carte… ») : carte Administrateur — fond Europe/Afrique du Nord (`appli/monde_europe.json`, Natural Earth 50 m allégé), zoom arrière jusqu'à l'Europe, bouton « Tous les PC », étiquettes sans chevauchement (« Paris (2) »), avertissement si position hors Tunisie (Starlink/VPN → ville du fournisseur), clic droit (trajectoire 24 h/7 j/30 j, centrer, mettre à jour), clavier +/− et flèches. **À faire** : appliquer `serveur_presence/trace.sql` dans Supabase acis-gestion (table `meteo_trace` + déclencheur) — pas encore fait (pas d'accès au navigateur du Dell).
 - **18/12 11:05 — chat claude.ai** : publié **202612181105** (accord : « publie le curseur de la frise ») : curseur de la frise bleu foncé à cœur blanc + pointe (le jaune se confondait avec la bande colorée). Mise à jour à distance « Mettre à jour ce PC » confirmée par l'utilisateur sur son PC.
 - **18/12 11:00 — chat claude.ai** : publié **202612181100** (accord : « publie la frise corrigée ») : la frise suit le point survolé/cliqué (vent de CE point heure par heure), sinon médiane de la mer visible (au lieu du 90e centile) ; jours écrits DANS la bande colorée (plus de F4/F6).
 - **18/12 10:30 — chat claude.ai** : publié **202612181030** (accord : « embellis un peu et publie la frise ») : la frise du temps de la carte PC est colorée par la force du vent (palette de la carte, 90e centile des points de mer visibles, dégradé continu entre prévisions, contour, séparateurs de jours blancs, force Beaufort max du jour « F6 » dans la bande) ; elle suit la zone affichée.

@@ -295,6 +295,24 @@ def envoyer_commande(jeton: str, pc, cmd: str = "maj") -> int:
     return int(r or 0)
 
 
+def trace_poste(jeton: str, pc: str, heures: int = 24) -> list:
+    """Positions successives d'un PC sur les dernières heures : [{"t", "lat", "lon", "ville"}, …] (plus ancien d'abord)."""
+    depuis = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=heures)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    url = (SUPABASE_URL.rstrip("/") + "/rest/v1/meteo_trace?select=t,lat,lon,ville&order=t.asc&limit=5000"
+           + "&pc=eq." + urllib.parse.quote(pc) + "&t=gte." + urllib.parse.quote(depuis))
+    try:
+        r = _requete(url, entetes={"apikey": SUPABASE_ANON, "Authorization": "Bearer " + jeton})
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise ErreurAdmin("Session expirée : reconnectez-vous.")
+        if e.code == 404:
+            raise ErreurAdmin("Trajectoire pas encore activée sur le serveur (trace.sql).")
+        raise ErreurAdmin(f"Erreur {e.code}")
+    except Exception as e:        # noqa: BLE001
+        raise ErreurAdmin(f"Serveur injoignable : {e}")
+    return r or []
+
+
 def date_utc(texte: str):
     if not texte:
         return None
@@ -347,7 +365,7 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         win.state("zoomed")
     except Exception:             # noqa: BLE001
         win.geometry("1200x760")
-    etat = {"jeton": None, "postes": postes_essai or [], "sel": None,
+    etat = {"jeton": None, "postes": postes_essai or [], "sel": None, "trace": None,
             "lat": 35.0, "lon": 9.8, "ppd": None, "glisse": None, "cycle": None}
 
     # ---- bandeau
@@ -458,8 +476,9 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
     ligne_cmd.pack(fill="x", pady=(8, 0))
     bas = tk.Frame(droite, bg="white")
     bas.pack(fill="x", pady=(10, 0))
-    maj_lbl = tk.Label(bas, text="", bg="white", fg=GRIS, font=(POL, 9))
-    maj_lbl.pack(side="right")
+    maj_lbl = tk.Label(droite, text="", bg="white", fg=GRIS, font=(POL, 9), anchor="w", justify="left",
+                       wraplength=480)
+    maj_lbl.pack(fill="x", pady=(4, 0))
 
     # ---- carte : projection simple, zoom (molette / boutons) et déplacement (glisser)
     try:
@@ -467,6 +486,22 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         terres, frontieres = visionneuse.lire_cotes()
     except Exception:             # noqa: BLE001
         visionneuse, terres, frontieres = None, [], []
+    monde = []                                     # fond Europe + Afrique du Nord (Natural Earth 50 m, allégé)
+    try:
+        brut = None
+        try:
+            import maj_en_ligne
+            brut = maj_en_ligne.ressource("monde_europe.json")
+        except Exception:         # noqa: BLE001
+            brut = None
+        if brut is None:
+            chemin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "monde_europe.json")
+            brut = open(chemin, "rb").read()
+        monde = json.loads(brut.decode("utf-8"))
+    except Exception:             # noqa: BLE001
+        monde = []
+    boites_monde = [(min(a for a, _ in q), max(a for a, _ in q), min(b for _, b in q), max(b for _, b in q))
+                    for q in monde]
 
     boites = [(min(a for a, _ in q), max(a for a, _ in q), min(b for _, b in q), max(b for _, b in q))
               if q else (0, 0, 0, 0) for q in terres]
@@ -526,6 +561,12 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         w, h = taille()
         la0, lo0 = latlon(0, h)
         la1, lo1 = latlon(w, 0)
+        for poly, (a0, a1, b0, b1) in zip(monde, boites_monde):
+            if a1 < la0 - 0.5 or a0 > la1 + 0.5 or b1 < lo0 - 0.5 or b0 > lo1 + 0.5:
+                continue
+            pts = [c for la, lo in poly for c in xy(la, lo)]
+            if len(pts) >= 6:
+                cv.create_polygon(pts, fill=TERRE, outline=CONTOUR, width=1)
         for poly, (a0, a1, b0, b1) in zip(terres, boites):
             if a1 < la0 - 0.5 or a0 > la1 + 0.5 or b1 < lo0 - 0.5 or b0 > lo1 + 0.5:
                 continue                                   # hors de la vue
@@ -536,6 +577,20 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
             pts = [c for la, lo in ligne for c in xy(la, lo)]
             if len(pts) >= 4:
                 cv.create_line(pts, fill="#a7adb8", dash=(5, 3))
+        tr = etat["trace"]                                  # trajectoire du PC choisi (clic droit)
+        if tr and tr.get("points"):
+            pts = tr["points"]
+            ligne = [c for q in pts for c in xy(q["lat"], q["lon"])]
+            if len(ligne) >= 4:
+                cv.create_line(ligne, fill=BLEU2, width=3, dash=(7, 4), arrow="last", arrowshape=(12, 14, 5))
+            for q in pts:
+                x, y = xy(q["lat"], q["lon"])
+                cv.create_oval(x - 3, y - 3, x + 3, y + 3, fill="white", outline=BLEU2, width=2)
+            x, y = xy(pts[0]["lat"], pts[0]["lon"])
+            d0 = date_utc(pts[0].get("t"))
+            cv.create_text(x - 8, y + 12, anchor="ne", fill=BLEU2, font=(POL, 9, "bold"),
+                           text="départ " + (f"{d0.astimezone(dt.timezone(dt.timedelta(hours=1))):%d/%m %H:%M}"
+                                             if d0 else ""))
         postes = etat["postes"]
         groupes = {}
         for p in postes:
@@ -543,6 +598,7 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
                 continue
             groupes.setdefault((round(p["lat"], 3), round(p["lon"], 3)), []).append(p)
         r0 = 8 if etat["ppd"] < 150 else 10
+        poses = []                                         # cadres des étiquettes déjà écrites
         for (la, lo), liste in groupes.items():
             x, y = xy(la, lo)
             for i, p in enumerate(sorted(liste, key=en_ligne)):
@@ -557,10 +613,19 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
                 o = cv.create_oval(x + dx - r, y + dy - r, x + dx + r, y + dy + r, fill=coul,
                                    outline="white", width=2)
                 cv.tag_bind(o, "<Button-1>", lambda _e, p=p: montrer(p))
+                cv.tag_bind(o, "<Button-3>", lambda e, p=p: menu_poste(e, p))
                 cv.tag_bind(o, "<Enter>", lambda e, p=p: (cv.config(cursor="hand2"), bulle(e, p)))
                 cv.tag_bind(o, "<Leave>", lambda _e: (cv.config(cursor="fleur"), cv.delete("bulle")))
-            cv.create_text(x + r0 + 8, y - r0 - 6, text=liste[0].get("ville") or "", anchor="w",
-                           fill=BLEU, font=(POL, 10, "bold"))
+            villes = sorted({p.get("ville") or "?" for p in liste})
+            etiquette = " / ".join(villes) + (f"  ({len(liste)})" if len(liste) > 1 else "")
+            ty = y - r0 - 6
+            t = cv.create_text(x + r0 + 8, ty, text=etiquette, anchor="w", fill=BLEU, font=(POL, 10, "bold"))
+            for _ in range(8):                             # décale vers le bas tant que ça chevauche une autre
+                b = cv.bbox(t)
+                if not any(b[0] < q[2] and q[0] < b[2] and b[1] < q[3] and q[1] < b[3] for q in poses):
+                    break
+                cv.move(t, 0, 16)
+            poses.append(cv.bbox(t))
         # échelle de zoom
         cv.create_text(12, h - 12, anchor="sw", fill=GRIS, font=(POL, 9),
                        text=f"Zoom ×{etat['ppd'] / (min(w / 6.4, h / 8.6)):.1f}")
@@ -592,6 +657,9 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         pos = f"{p.get('ville') or '?'}, {p.get('pays') or ''}".strip(", ")
         fiche_titre.config(text=f"{'● CONNECTÉ' if ok else '● HORS LIGNE'}  {nom_de(p)}",
                            fg=VERT if ok else ROUGE)
+        hors = (p.get("pays") or "Tunisia") not in ("Tunisia", "Tunisie")
+        if hors:
+            pos += "  ⚠ hors de Tunisie : c'est la ville du fournisseur Internet (Starlink, VPN…), pas le bateau"
         fiche_txt.config(text=(f"Dernier signal : {il_y_a(p)}\nVille (par Internet) : {pos}\n"
                                f"Position : {fmt_pos(p['lat'], p['lon']) if p.get('lat') is not None else '?'}\n"
                                f"Version : {p.get('version') or '?'}   ·   PC : {p.get('machine') or '?'}\n"
@@ -618,7 +686,7 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
         y = h / 2 if y is None else y
         la, lo = latlon(x, y)
         base = min(w / 6.4, h / 8.6)
-        etat["ppd"] = min(max(etat["ppd"] * facteur, base * 0.6), base * 120)
+        etat["ppd"] = min(max(etat["ppd"] * facteur, base * 0.08), base * 120)
         la2, lo2 = latlon(x, y)                        # le point sous la souris reste en place
         etat["lat"] += la - la2
         etat["lon"] += lo - lo2
@@ -650,11 +718,119 @@ def fenetre_admin(parent=None, version: str = "", postes_essai: list = None):
 
     outils = tk.Frame(cote_carte, bg=MER)
     outils.place(x=12, y=12)
+    def vue_tous():
+        pts = [(p["lat"], p["lon"]) for p in etat["postes"] if p.get("lat") is not None]
+        if not pts:
+            return
+        w, h = taille()
+        a0, a1 = min(a for a, _ in pts), max(a for a, _ in pts)
+        b0, b1 = min(b for _, b in pts), max(b for _, b in pts)
+        etat["lat"], etat["lon"] = (a0 + a1) / 2, (b0 + b1) / 2
+        cosl = math.cos(math.radians(etat["lat"]))
+        base = min(w / 6.4, h / 8.6)
+        etat["ppd"] = max(base * 0.08, min(h * 0.8 / max(a1 - a0, 1.0), w * 0.8 / max((b1 - b0) * cosl, 1.0),
+                                           base * 6))
+        dessiner()
+
     for txt, cmd in (("+", lambda: zoom(1.5)), ("−", lambda: zoom(1 / 1.5)),
-                     ("Tunisie", lambda: (vue_tunisie(), dessiner()))):
+                     ("Tunisie", lambda: (vue_tunisie(), dessiner())), ("Tous les PC", vue_tous)):
         tk.Button(outils, text=txt, command=cmd, bg="white", fg=BLEU, relief="flat", cursor="hand2",
-                  font=(POL, 12 if len(txt) == 1 else 9, "bold"), width=3 if len(txt) == 1 else 8,
+                  font=(POL, 12 if len(txt) == 1 else 9, "bold"), width=3 if len(txt) == 1 else 10,
                   highlightbackground="#c3cad8", highlightthickness=1).pack(pady=(0, 4), anchor="w")
+
+    # ---- clic droit : trajectoire, centrer, mettre à jour
+    def charger_trace(p, heures):
+        if etat["jeton"] is None:
+            maj_lbl.config(text="Essai : pas de trajectoire.", fg=ROUGE)
+            return
+        maj_lbl.config(text=f"Trajectoire de {nom_de(p)} ({heures} h)…", fg=GRIS)
+
+        def travail():
+            try:
+                try:
+                    pts = trace_poste(etat["jeton"], p["pc"], heures)
+                except ErreurAdmin as e:
+                    if "expirée" not in str(e):
+                        raise
+                    etat["jeton"] = reprendre_session()
+                    pts = trace_poste(etat["jeton"], p["pc"], heures)
+
+                def fini():
+                    etat["trace"] = {"pc": p["pc"], "points": pts}
+                    villes = []
+                    for q in pts:
+                        if q.get("ville") and (not villes or villes[-1] != q["ville"]):
+                            villes.append(q["ville"])
+                    maj_lbl.config(text=(f"Trajectoire de {nom_de(p)} sur {heures} h : {len(pts)} position(s)"
+                                         + (" — " + " → ".join(villes[-8:]) if villes else "")
+                                         if pts else f"Aucune position enregistrée pour {nom_de(p)} sur {heures} h."),
+                                   fg=BLEU)
+                    if pts:
+                        a = [q["lat"] for q in pts] + [p["lat"]] if p.get("lat") is not None else [q["lat"] for q in pts]
+                        b = [q["lon"] for q in pts] + [p["lon"]] if p.get("lon") is not None else [q["lon"] for q in pts]
+                        w, h = taille()
+                        etat["lat"], etat["lon"] = (min(a) + max(a)) / 2, (min(b) + max(b)) / 2
+                        cosl = math.cos(math.radians(etat["lat"]))
+                        base = min(w / 6.4, h / 8.6)
+                        etat["ppd"] = max(base * 0.08, min(h * 0.7 / max(max(a) - min(a), 0.3),
+                                                           w * 0.7 / max((max(b) - min(b)) * cosl, 0.3), base * 20))
+                    dessiner()
+                win.after(0, fini)
+            except ErreurAdmin as e:
+                win.after(0, lambda: maj_lbl.config(text=str(e) or "Reconnectez-vous", fg=ROUGE))
+        threading.Thread(target=travail, daemon=True).start()
+
+    def effacer_trace():
+        etat["trace"] = None
+        dessiner()
+
+    def menu_poste(e, p):
+        montrer(p)
+        m = tk.Menu(win, tearoff=0, font=(POL, 10))
+        m.add_command(label=f"  {nom_de(p)}", state="disabled")
+        m.add_separator()
+        for lib, h in (("Trajectoire des dernières 24 h", 24), ("Trajectoire des 7 derniers jours", 168),
+                       ("Trajectoire des 30 derniers jours", 720)):
+            m.add_command(label=lib, command=lambda h=h: charger_trace(p, h))
+        if etat["trace"]:
+            m.add_command(label="Effacer la trajectoire", command=effacer_trace)
+        m.add_separator()
+        m.add_command(label="Centrer la carte sur ce PC", command=lambda: montrer(p, centrer=True))
+        m.add_command(label="Mettre à jour ce PC", command=lambda: (montrer(p), commander(False)))
+        try:
+            m.tk_popup(e.x_root, e.y_root)
+        finally:
+            m.grab_release()
+
+    def menu_ligne(e):
+        iid = arbre.identify_row(e.y)
+        if iid:
+            arbre.selection_set(iid)
+            p = p_de_ligne()
+            if p:
+                menu_poste(e, p)
+    arbre.bind("<Button-3>", menu_ligne)
+
+    # ---- clavier : + / − pour zoomer, flèches pour déplacer la carte
+    def deplacer(dx, dy):
+        w, h = taille()
+        k = etat["ppd"]
+        kx = k * math.cos(math.radians(etat["lat"]))
+        etat["lon"] += dx * w / 6 / kx
+        etat["lat"] += dy * h / 6 / k
+        dessiner()
+
+    def touche_zoom(f):
+        if page.winfo_ismapped():
+            zoom(f)
+    for t in ("<plus>", "<KP_Add>", "<equal>"):
+        win.bind(t, lambda _e: touche_zoom(1.5))
+    for t in ("<minus>", "<KP_Subtract>"):
+        win.bind(t, lambda _e: touche_zoom(1 / 1.5))
+    for t, d in (("<Left>", (-1, 0)), ("<Right>", (1, 0)), ("<Up>", (0, 1)), ("<Down>", (0, -1))):
+        cv.bind(t, lambda _e, d=d: deplacer(*d))
+    cv.bind("<Enter>", lambda _e: cv.focus_set(), add="+")
+    cv.bind("<ButtonPress-1>", lambda _e: cv.focus_set(), add="+")
 
     # ---- actualisation
     def actualiser():
