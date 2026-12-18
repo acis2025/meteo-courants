@@ -11,7 +11,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612181030** (18/12 10:30) — présence des PC (signal toutes les 30 s, position par Internet) + carte Administrateur (Ctrl+Maj+A) |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612181100** (18/12 11:00) — présence des PC (signal toutes les 30 s, position par Internet) + carte Administrateur (Ctrl+Maj+A) |
 | Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; même version dans les kits FLASH du Dell (refaits le 30/11) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
@@ -43,6 +43,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 ## Journal (le plus récent en haut)
 
+- **18/12 11:00 — chat claude.ai** : publié **202612181100** (accord : « publie la frise corrigée ») : la frise suit le point survolé/cliqué (vent de CE point heure par heure), sinon médiane de la mer visible (au lieu du 90e centile) ; jours écrits DANS la bande colorée (plus de F4/F6).
 - **18/12 10:30 — chat claude.ai** : publié **202612181030** (accord : « embellis un peu et publie la frise ») : la frise du temps de la carte PC est colorée par la force du vent (palette de la carte, 90e centile des points de mer visibles, dégradé continu entre prévisions, contour, séparateurs de jours blancs, force Beaufort max du jour « F6 » dans la bande) ; elle suit la zone affichée.
 - **18/12 01:00 — chat claude.ai** : publié **202612180100** (accord : « publie ») : commande à distance « maj » (carte Administrateur : « Mettre à jour ce PC » / « … tous les connectés ») → le PC vérifie la mise à jour ; s'il y en a une plus récente : compte à rebours 15 s dans la barre d'état puis relance (attend la fin d'un téléchargement météo). Serveur : colonne `commande`, `meteo_signal` renvoie la commande en attente et l'efface, `meteo_commande` réservée à l'admin (`serveur_presence/commandes.sql`, appliqué et testé). Ne marche que sur les PC qui ont déjà 202612180100.
 - **18/12 00:45 — chat claude.ai** : publié **202612180045** : le bouton Administrateur de Paramètres ne s'affiche que si une session admin est active (jeton de renouvellement), plus seulement l'e-mail retenu — après « Se déconnecter » il disparaît (Ctrl+Maj+A reste).

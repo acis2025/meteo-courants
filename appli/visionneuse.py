@@ -827,9 +827,26 @@ class _Frise:
             self.vis.aller(k)
 
     def _vents(self):
-        """Force du vent « du moment » à chaque échéance sur la mer visible à l'écran (90 % des points en dessous),
-        en nœuds — pour colorer la frise comme XyGrib : on voit d'un coup d'œil les jours de vent."""
+        """Force du vent (nœuds) à chaque échéance, pour colorer la frise comme XyGrib : au point survolé ou cliqué
+        sur la carte s'il y en a un (la frise montre alors le vent de CE point), sinon le vent typique (médiane)
+        de la mer visible à l'écran."""
         d, v = self.vis.d, self.vis
+        point = getattr(v, "survol", None) or getattr(v, "repere", None)
+        if point:
+            la, lo = point
+            cle = (id(d), len(d.echeances), "pt", round(la, 2), round(lo, 2))
+            if self._cache_vent[0] == cle:
+                return self._cache_vent[1]
+            forces = []
+            for k in range(len(d.echeances)):
+                try:
+                    r = d.vent(k, la, lo)
+                except Exception:                    # noqa: BLE001
+                    r = None
+                forces.append(r[0] if r else None)
+            if any(f is not None for f in forces):  # (sur terre loin de la grille : on garde la mer visible)
+                self._cache_vent = (cle, forces)
+                return forces
         try:
             la_a, lo_a = v.geo(0, v.H)
             la_b, lo_b = v.geo(v.W, 0)
@@ -867,7 +884,7 @@ class _Frise:
                 self._points[forme] = pts
             vals = sorted(math.hypot(u.valeurs[n], w.valeurs[n]) * KT for n in pts
                           if u.valeurs[n] is not None and w.valeurs[n] is not None)
-            forces.append(vals[int(0.9 * (len(vals) - 1))] if vals else None)
+            forces.append(vals[len(vals) // 2] if vals else None)          # médiane : le vent typique
         self._cache_vent = (cle, forces)
         return forces
 
@@ -877,7 +894,7 @@ class _Frise:
         L = cv.winfo_width()
         if L < S(60):
             return
-        haut, bas = S(18), S(33)                     # la bande des jours (colorée par le vent)
+        haut, bas = S(3), S(32)                      # la bande des jours (colorée par le vent, jours écrits dedans)
         if self.vis.d.vide or len(self.vis.d.echeances) < 2:
             cv.create_rectangle(S(12), haut, L - S(12), bas, fill="#dfe3f2", outline="")
             cv.create_text(L / 2, (haut + bas) / 2, text="Pas encore de météo", fill="#6b7290",
@@ -918,18 +935,10 @@ class _Frise:
                 cv.create_rectangle(xa, haut, xb, bas, fill="#d3d9ee" if n % 2 else "#e6e9f5", outline="")
             if jour > t0:
                 if forces:
-                    cv.create_line(xa, S(2), xa, haut, fill="#4a5170", width=max(1, S(1)))
                     cv.create_line(xa, haut, xa, bas, fill="#ffffff", width=max(2, S(2)))
                     cv.create_line(xa, bas, xa, bas + S(4), fill="#4a5170", width=max(1, S(1)))
                 else:
                     cv.create_line(xa, S(2), xa, bas + S(4), fill="#8a90a8")
-            if forces and xb - xa >= S(34):          # force maximale du jour, écrite dans la bande : « F6 »
-                du_jour = [f for t, f in zip(heures, forces) if f is not None and jour <= t < fin]
-                if du_jour:
-                    fmax = max(du_jour)
-                    bf = sum(1 for lim in BEAUFORT_LIM if fmax >= lim)
-                    cv.create_text((xa + xb) / 2, (haut + bas) / 2, text=f"F{bf}",
-                                   fill="#ffffff" if fmax >= 31 else "#1b265e", font=("Segoe UI", 8, "bold"))
             largeur = xb - xa
             if largeur >= S(46):
                 txt = f"{JOURS[jour.weekday()]} {jour.day}"
@@ -938,7 +947,16 @@ class _Frise:
             else:
                 txt = ""
             if txt:
-                cv.create_text((xa + xb) / 2, S(10), text=txt, fill=BLEU, font=("Segoe UI", 10, "bold"))
+                xm, ym = (xa + xb) / 2, (haut + bas) / 2
+                if forces:                           # texte lisible sur la couleur : blanc sur fond sombre
+                    du_jour = [f for t, f in zip(heures, forces) if f is not None and jour <= t < fin]
+                    fort = bool(du_jour) and sorted(du_jour)[len(du_jour) // 2] >= 31
+                    cv.create_text(xm + 1, ym + 1, text=txt, fill="#ffffff" if not fort else "#1b265e",
+                                   font=("Segoe UI", 10, "bold"))
+                    cv.create_text(xm, ym, text=txt, fill="#1b265e" if not fort else "#ffffff",
+                                   font=("Segoe UI", 10, "bold"))
+                else:
+                    cv.create_text(xm, ym, text=txt, fill=BLEU, font=("Segoe UI", 10, "bold"))
             pas = 6 if largeur >= S(110) else (12 if largeur >= S(60) else 0)
             if pas:
                 for h in range(pas, 24, pas):
@@ -960,7 +978,7 @@ class _Frise:
                 cv.create_line(x, haut - S(3), x, bas + S(3), fill="#e70013", width=max(2, S(2)))
         # heure affichée : curseur jaune
         x = self._x(heures[min(self.k, len(heures) - 1)], t0, t1)
-        cv.create_rectangle(x - S(4), haut - S(5), x + S(4), bas + S(5), fill="#f6b400", outline=BLEU,
+        cv.create_rectangle(x - S(4), max(0, haut - S(3)), x + S(4), bas + S(5), fill="#f6b400", outline=BLEU,
                             width=max(1, S(1)))
 
 
@@ -1675,10 +1693,23 @@ class Visionneuse:
     def _survol_maj(self):
         self._survol_prevu = False
         self._ecrire_fiche()
+        self._frise_suit()
+
+    def _frise_suit(self):
+        """La frise (vent heure par heure) suit le point survolé : redessinée quand on change de case (~5 km)."""
+        p = self.survol or self.repere
+        cle = None if not p else (round(p[0] / 0.05), round(p[1] / 0.05))
+        if cle != getattr(self, "_frise_cle", "?"):
+            self._frise_cle = cle
+            try:
+                self.curseur.dessiner()
+            except Exception:                        # noqa: BLE001
+                pass
 
     def _quitte(self, _e):
         self.survol = None
         self._ecrire_fiche()
+        self._frise_suit()
 
     def _lache(self, e):
         bouge = self._drag and self._drag[4]
