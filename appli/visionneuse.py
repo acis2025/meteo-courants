@@ -978,8 +978,11 @@ class _Frise:
                 cv.create_line(x, haut - S(3), x, bas + S(3), fill="#e70013", width=max(2, S(2)))
         # heure affichée : curseur jaune
         x = self._x(heures[min(self.k, len(heures) - 1)], t0, t1)
-        cv.create_rectangle(x - S(4), max(0, haut - S(3)), x + S(4), bas + S(5), fill="#f6b400", outline=BLEU,
-                            width=max(1, S(1)))
+        # curseur bien visible sur toutes les couleurs de la frise : cadre bleu foncé, cœur blanc, pointes dessus/dessous
+        y0, y1 = max(0, haut - S(3)), bas + S(5)
+        cv.create_rectangle(x - S(5), y0, x + S(5), y1, fill=BLEU, outline="")
+        cv.create_rectangle(x - S(2), y0 + S(3), x + S(2), y1 - S(3), fill="#ffffff", outline="")
+        cv.create_polygon(x - S(6), y1, x + S(6), y1, x, y1 - S(6), fill=BLEU, outline="")
 
 
 ROUGE_BOUTON = "#e70013"                                  # rouge du drapeau tunisien
