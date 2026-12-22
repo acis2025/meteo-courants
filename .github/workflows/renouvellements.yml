@@ -1,0 +1,56 @@
+# Reactivation a distance : les anciens codes d'un client menent a son nouveau code (chiffre) dans acis-bloques.
+# Suit « Meteo Tunisie », lance toutes les 15 min par cron-job.org. La liste des clients (depot prive) est lue avec
+# le secret CLE_GENERATEURS ; rien d'elle n'est affiche dans les journaux (seulement un nombre).
+name: Reactivation a distance
+
+on:
+  workflow_run:
+    workflows: ["Meteo Tunisie"]
+    types: [requested]
+  push:
+    branches: [main]
+    paths: [".github/workflows/renouvellements.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renouvellements
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLE: ${{ secrets.CLE_GENERATEURS }}
+    steps:
+      - name: Cle absente -> rien a faire
+        if: ${{ env.CLE == '' }}
+        run: echo "Secret CLE_GENERATEURS pas encore enregistre dans meteo-courants."
+      - uses: actions/checkout@v4
+        if: ${{ env.CLE != '' }}
+        with:
+          repository: acis2025/acis-clients
+          token: ${{ secrets.CLE_GENERATEURS }}
+          path: prive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: ${{ env.CLE != '' }}
+        with:
+          repository: acis2025/acis-bloques
+          token: ${{ secrets.CLE_GENERATEURS }}
+          path: acis-bloques
+      - name: Publier si change
+        if: ${{ env.CLE != '' }}
+        run: |
+          python3 prive/renouvellements.py prive/clients.csv acis-bloques/renouvellements.txt
+          cd acis-bloques
+          git add renouvellements.txt
+          git diff --cached --quiet && { echo "Rien de nouveau"; exit 0; }
+          git config user.name "robot-acis"
+          git config user.email "robot-acis@users.noreply.github.com"
+          git commit -qm "Reactivations a jour"
+          for i in 1 2 3; do git push -q && exit 0; git pull -q --rebase; done
+          exit 1

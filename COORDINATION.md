@@ -11,7 +11,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612181400** (18/12 14:00) — ouverture plus rapide (fichier météo lu une seule fois) |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612222025** (22/12 20:25) — réactivation à distance, blocage appliqué programme ouvert |
 | Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; même version dans les kits FLASH du Dell (refaits le 30/11) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
@@ -42,6 +42,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
+
+- **22/12 20:25 — chat claude.ai** : DÉCISION de l'utilisateur (« publie ») — **réactivation à distance**, PUBLIÉ 202612222025. Nouveau code créé dans un générateur (PC ou téléphone) → robot `renouvellements.yml` (ici, à la suite de « Meteo Tunisie » toutes les 15 min ; script `renouvellements.py` dans acis-clients) → `acis-bloques/renouvellements.txt` (repère PBKDF2 de l'ancien code : nouveau code chiffré avec l'ancien, rien de lisible) → `licence.maj_renouvellement()` : même n°, code vérifié, jamais plus court, jamais un code bloqué. PC : au lancement, toutes les 3 min, et au clic « Télécharger » ; téléphone : `controle_licence()`, 2 min au plus (y compris le blocage). Version Play : pas encore. Actions du dépôt privé acis-clients refusées (facturation du compte), d'où le robot ici. RESTE : secret `CLE_GENERATEURS` (= clé des générateurs) à mettre dans meteo-courants par l'utilisateur ; sans lui le robot ne fait rien.
 
 - **22/12 19:20 — chat claude.ai (projet local du générateur, PC `desktop-enjnek9`)** : signalé par l'utilisateur : liste des abonnements en désordre, un client activé après son essai est recréé. Causes : une ligne par CODE dans le tableau ; et `creer()` donnait un nouveau n° à un client dont le n° est partagé avec un autre. Corrigé dans `generateur.py`, `excel_clients.py`, `generateur.html`, `serveur_gen.py` (sauvegarde `_sauvegarde_avant_fiche_unique_2026-12-22`) : une fiche par client (`fiches()`), fenêtre « 👥 Clients » avec « Activer / renouveler », Excel = feuilles Clients + Historique, question si le téléphone est déjà connu ; téléphone : la date de début ne reprend plus celle d'un autre client. Format de `clients.csv` inchangé, aucune donnée modifiée. Nouveau `REFAIRE_GENERATEUR.bat` (+ `admin/refaire_generateur.py`) : refait les 2 exe en reprenant le secret chiffré de l'ancien, mot de passe inchangé. RESTE : l'utilisateur doit le lancer ; APK du générateur à refaire ; zips FLASH à refaire.
 
