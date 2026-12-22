@@ -361,6 +361,78 @@ def maj_bloques(log=None) -> bool:
         return False
 
 
+# --------------------------------------------------------------------------- réactivation à distance
+# Nouveau code créé dans un générateur (PC ou téléphone) pour un client déjà connu -> le robot de acis-clients écrit
+# dans acis-bloques/renouvellements.txt une ligne « repère:nonce:code chiffré ». Seul un appareil qui a DÉJÀ
+# l'ancien code de ce client peut reconnaître sa ligne et lire le nouveau code (rien de lisible en public). Le code
+# reçu est vérifié comme s'il était tapé : une ligne fausse ou modifiée est ignorée. Rien à saisir chez le client.
+URL_RENOUV = "https://raw.githubusercontent.com/acis2025/acis-bloques/main/renouvellements.txt"
+_cles_renouv: dict = {}
+
+
+def cles_renouvellement(code: str) -> tuple:
+    """(repère public, clé) d'un code ; calcul lent exprès (MÊME calcul dans le robot de acis-clients)."""
+    t = "".join(ch for ch in (code or "").upper().replace("O", "0").replace("I", "1").replace("L", "1")
+                if ch in ALPHABET)
+    if t not in _cles_renouv:
+        k = hashlib.pbkdf2_hmac("sha256", t.encode(), b"ACIS-renouvellement-v1", 200_000, 48)
+        _cles_renouv[t] = (k[:12].hex(), k[12:])
+    return _cles_renouv[t]
+
+
+def lire_renouvellement(texte: str, code: str) -> str:
+    """Nouveau code destiné à l'appareil qui a cet ancien code, ou ""."""
+    import hmac
+    repere, cle = cles_renouvellement(code)
+    for l in texte.splitlines():
+        p = l.strip().split(":")
+        if len(p) == 3 and p[0] == repere:
+            try:
+                nonce, chiffre = bytes.fromhex(p[1]), bytes.fromhex(p[2])
+                clair = bytes(a ^ b for a, b in zip(chiffre, hmac.new(cle, nonce, hashlib.sha256).digest()))
+                return clair.decode("ascii")
+            except ValueError:
+                return ""
+    return ""
+
+
+def maj_renouvellement(log=None) -> bool:
+    """Cherche en ligne un nouveau code pour ce client ; vérifié puis enregistré. Vrai si l'abonnement a changé."""
+    try:
+        cle = cle_enregistree()
+        if not cle.startswith("MMTP1:"):
+            return False
+        info = decoder(cle)
+        import maj_en_ligne
+        texte = maj_en_ligne._lire(URL_RENOUV, 20).decode("ascii", "replace")
+        code = lire_renouvellement(texte, info["code"])
+        if not code or code == info["code"]:
+            return False
+        neuf = lire_code_pre(code)                      # LicenceInvalide si la ligne est fausse
+        if neuf["numero"] != info["numero"] or est_bloque(neuf["code"]):
+            return False
+        if neuf["fin"] <= info["fin"] and not est_bloque(info["code"]):
+            return False                                # jamais raccourcir un abonnement en cours
+        scelle = sceller(info["nom"], neuf["code"])
+        verifier(scelle)                                # pas déjà expiré
+        if cle_enregistree() != cle:
+            return False                                # un code vient d'être tapé à la main : il reste
+        enregistrer(scelle)
+        if log:
+            log(f"Abonnement renouvelé à distance par A.C.I.S jusqu'au {neuf['fin'][:10]}")
+        return True
+    except Exception as e:                     # noqa: BLE001  (hors ligne, liste absente…)
+        if log and "404" not in str(e):
+            log(f"Renouvellement à distance : pas de vérification possible ({e})")
+        return False
+
+
+def maj_abonnement(log=None) -> bool:
+    """Ce qu'A.C.I.S a changé en ligne : codes bloqués / débloqués, puis nouveau code. Vrai si renouvelé."""
+    maj_bloques(log)
+    return maj_renouvellement(log)
+
+
 def _etat_path() -> str:
     return os.path.join(dossier_app(), "etat.json")
 

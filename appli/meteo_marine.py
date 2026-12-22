@@ -247,8 +247,24 @@ def nom_enregistre() -> str:
         return ""
 
 
+_verif_tel = {"t": None}
+
+
+def _abonnement_telephone() -> None:
+    """Téléphone : relit en arrière-plan ce qu'A.C.I.S a changé (blocage, réactivation), toutes les 2 min au plus."""
+    if not os.environ.get("MMTN_DOSSIER") or os.environ.get("MMTN_SANS_RESEAU"):
+        return
+    t = time.monotonic()
+    if _verif_tel["t"] is not None and t - _verif_tel["t"] < 120:
+        return
+    _verif_tel["t"] = t
+    threading.Thread(target=licence.maj_abonnement, daemon=True).start()
+
+
 def controle_licence(heure_internet=None) -> dict:
     cle = licence.cle_enregistree()
+    if cle:
+        _abonnement_telephone()
     if not cle:
         raise licence.LicenceInvalide("Aucune licence activée")
     return licence.verifier(cle, heure_internet)
@@ -263,7 +279,7 @@ def mode_auto() -> int:
         journal.write(m + "\n"); journal.flush()
     try:
         h = heure.heure_internet()
-        licence.maj_bloques(log)                     # codes suspendus par A.C.I.S
+        licence.maj_abonnement(log)                  # codes suspendus ou renouvelés par A.C.I.S
         controle_licence(h)
         executer(c, gd.Telechargeur(h, log=log))
         return 0
@@ -457,7 +473,7 @@ def interface() -> None:
                 etat["carte"].charger(None)
             except Exception:                   # noqa: BLE001
                 pass
-        if ok and etat.get("bloque"):           # débloqué par A.C.I.S : la météo revient
+        if ok and (etat.get("bloque") or etat.get("expire")):   # débloqué ou renouvelé par A.C.I.S : la météo revient
             if etat["carte"] is not None and etat["carte"].d.vide:
                 root.after(0, demarrer_carte)
             if etat.get("fen_act") is not None:
@@ -468,6 +484,7 @@ def interface() -> None:
                 etat["fen_act"] = None
             statut("✔ Abonnement rétabli", "green")
         etat["bloque"] = bloque
+        etat["expire"] = not ok and not bloque and "Aucune" not in etat.get("abo_erreur", "")
         nom, detail, _coul = abonnement()
         if etat["carte"] is not None:
             etat["carte"].maj_abonnement()
@@ -711,20 +728,20 @@ def interface() -> None:
             messagebox.showwarning("Météo Marine", "Cochez au moins vent ou vagues (drapeau → Paramètres).",
                                    parent=fenetre()); return
         if not maj_licence(etat.get("heure")):
-            if etat.get("bloque") and not etat.get("verif_bloque"):
-                # suspendu : A.C.I.S l'a peut-être débloqué entre-temps -> on relit la liste en ligne d'abord
+            if (etat.get("bloque") or etat.get("expire")) and not etat.get("verif_bloque"):
+                # suspendu ou expiré : A.C.I.S l'a peut-être réactivé entre-temps -> on relit la liste en ligne d'abord
                 etat["verif_bloque"] = True
                 statut("Vérification de l'abonnement…")
 
                 def relire():
-                    licence.maj_bloques(log)
+                    licence.maj_abonnement(log)
 
                     def suite():
                         etat["verif_bloque"] = False
                         if maj_licence(etat.get("heure")):
                             lancer(manuel)
                         else:
-                            statut(f"{licence.BLOQUE} ({TELEPHONES})", "red")
+                            statut(f"{etat.get('abo_erreur') or licence.BLOQUE} ({TELEPHONES})", "red")
                             fenetre_activation()
                     root.after(0, suite)
                 threading.Thread(target=relire, daemon=True).start()
@@ -937,16 +954,37 @@ def interface() -> None:
     elif not f0:
         statut("Préparation du premier téléchargement…")
 
+    SURVEILLER_MS = 3 * 60 * 1000
+
+    def surveiller_abonnement():
+        """Programme resté ouvert : toutes les 3 min, blocage ou réactivation faits par A.C.I.S (sans rien saisir)."""
+        def relire():
+            licence.maj_abonnement()
+
+            def appliquer():
+                avant, fin_avant = bool(etat.get("bloque") or etat.get("expire")), (etat["info"] or {}).get("fin")
+                ok = maj_licence(etat.get("heure"))
+                if ok and avant and v_auto.get():
+                    lancer(manuel=False)
+                elif ok and fin_avant and etat["info"]["fin"] != fin_avant:
+                    statut("✔ Abonnement prolongé par A.C.I.S", "green")
+                elif etat.get("bloque") and not avant:
+                    fenetre_activation()
+            root.after(0, appliquer)
+        if licence.cle_enregistree() and not etat["en_cours"]:
+            threading.Thread(target=relire, daemon=True).start()
+        root.after(SURVEILLER_MS, surveiller_abonnement)
+
     def heure_au_demarrage():
         try:
             h = heure.heure_internet()
             etat["heure"] = h
 
             def bloques():                                 # codes suspendus par A.C.I.S (liste signée), en
-                licence.maj_bloques(log)                   # arrière-plan : la météo part sans l'attendre
+                licence.maj_abonnement(log)                # arrière-plan : la météo part sans l'attendre
 
                 def appliquer():
-                    etait_bloque = etat.get("bloque")
+                    etait_bloque = etat.get("bloque") or etat.get("expire")
                     if maj_licence(etat.get("heure")):
                         if etait_bloque and v_auto.get():  # débloqué par A.C.I.S : la météo se met à jour
                             lancer(manuel=False)
@@ -954,6 +992,7 @@ def interface() -> None:
                         fenetre_activation()
                 root.after(0, appliquer)
             threading.Thread(target=bloques, daemon=True).start()
+            root.after(0, lambda: root.after(SURVEILLER_MS, surveiller_abonnement))
 
             def suite():
                 if etat["carte"] is not None:
