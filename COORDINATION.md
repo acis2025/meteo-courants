@@ -11,7 +11,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612222025** (22/12 20:25) — réactivation à distance, blocage appliqué programme ouvert |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202612261850** (26/12 18:50) — textes des dates, « Ref » XyGrib ; réactivation à distance, blocage appliqué programme ouvert |
 | Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; même version dans les kits FLASH du Dell (refaits le 30/11) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
@@ -42,6 +42,8 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 - [ ] Republier `serveur.py` (téléphone) avec le jeton du HP, en choisissant le fichier par date (`Tunisie_complet_*`), pas par ordre alphabétique.
 
 ## Journal (le plus récent en haut)
+
+- **26/12 18:50 — chat claude.ai** : DÉCISION de l'utilisateur (« publie ») — PUBLIÉ 202612261850. (1) `visionneuse.py`, barre du bas : « reçue il y a N h » était l'âge du calcul → « calculée il y a N h · téléchargée à HHhMM » (heure Internet du nom du fichier, en Tunisie). (2) `meteo_marine.py` : « ICON-EU / NOAA du … ». (3) `grib_download.aligner_reference` : les courants sont comptés depuis le run du vent (mêmes heures de validité, mêmes valeurs) ; XyGrib affichait en « Ref » la date des courants (la veille). Testé avec XyGrib 1.2.6 sous Linux avant/après, 1 806 champs identiques, carte téléphone identique. Aucun nouvel import, BASE_MIN inchangé. DÉCISION de l'utilisateur : **pas d'avertissement « bulletin officiel » dans le programme PC**. Non testé sur un vrai Windows.
 
 - **22/12 20:25 — chat claude.ai** : DÉCISION de l'utilisateur (« publie ») — **réactivation à distance**, PUBLIÉ 202612222025. Nouveau code créé dans un générateur (PC ou téléphone) → robot `renouvellements.yml` (ici, à la suite de « Meteo Tunisie » toutes les 15 min ; script `renouvellements.py` dans acis-clients) → `acis-bloques/renouvellements.txt` (repère PBKDF2 de l'ancien code : nouveau code chiffré avec l'ancien, rien de lisible) → `licence.maj_renouvellement()` : même n°, code vérifié, jamais plus court, jamais un code bloqué. PC : au lancement, toutes les 3 min, et au clic « Télécharger » ; téléphone : `controle_licence()`, 2 min au plus (y compris le blocage). Version Play : pas encore. Actions du dépôt privé acis-clients refusées (facturation du compte), d'où le robot ici. Secret `CLE_GENERATEURS` enregistré par l'utilisateur le 22/12 à 20:24, premier passage réussi, essai avec la vraie liste OK. Reste : essai sur un vrai PC client ; version Play.
 

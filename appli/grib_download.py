@@ -443,6 +443,35 @@ def garder_heures(b: bytes, heures: set) -> bytes:
     return b"".join(m for m in _messages(b) if _heure_valide(m) in heures)
 
 
+def aligner_reference(b: bytes, ref: Optional[dt.datetime]) -> bytes:
+    """Compte les échéances depuis `ref` (run du vent) sans changer l'heure de validité ni les valeurs.
+    Les courants Copernicus ont leur propre date de départ (la veille) : XyGrib l'affichait en « Ref » pour
+    tout le fichier, comme si le vent datait de la veille. Un message qu'on ne sait pas convertir reste tel quel."""
+    if ref is None:
+        return b
+    sortie = bytearray()
+    for m in _messages(b):
+        valide = _heure_valide(m)
+        ecart = None if valide is None else (valide - ref).total_seconds() / 3600
+        n = bytearray(m)
+        if ecart is not None and ecart >= 0 and ecart == int(ecart):
+            p = 16 + int.from_bytes(m[16:20], "big")
+            while p < len(m) - 4:
+                lg = int.from_bytes(m[p:p + 4], "big")
+                if lg < 5:
+                    break
+                if m[p + 4] == 4:
+                    if int.from_bytes(m[p + 7:p + 9], "big") == 0:      # valeur à une heure précise (modèle 4.0)
+                        n[p + 17] = 1                                   # unité : heure
+                        n[p + 18:p + 22] = int(ecart).to_bytes(4, "big")
+                        n[28:30] = ref.year.to_bytes(2, "big")
+                        n[30:35] = bytes((ref.month, ref.day, ref.hour, ref.minute, ref.second))
+                    break
+                p += lg
+        sortie += n
+    return bytes(sortie)
+
+
 def nom_maree(dossier: str, heure: dt.datetime) -> str:
     """Hauteur d'eau (marée) : fichier À PART pour la carte du téléphone. XyGrib ne l'affiche pas,
     et des heures « marée seule » dans le fichier XyGrib feraient des images vides."""
@@ -528,7 +557,7 @@ def fichier_robot(tel: "Telechargeur", dossier: str, jours: int, pas: int, coura
             if isinstance(fc, Exception):
                 raise fc
             if fc:
-                garde += garder_heures(open(fc, "rb").read(), heures)
+                garde += aligner_reference(garder_heures(open(fc, "rb").read(), heures), ref)
                 os.remove(fc)
         except Exception as e:
             tel.log(f"  courants non ajoutés : {e}")

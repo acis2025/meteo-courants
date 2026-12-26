@@ -209,7 +209,7 @@ def executer(c: dict, tel: gd.Telechargeur) -> list[str]:
                 for p in produits:
                     heures |= gd.heures_fichier(open(p, "rb").read())
                 with open(fc, "rb") as src:
-                    garde = gd.garder_heures(src.read(), heures)
+                    garde = gd.aligner_reference(gd.garder_heures(src.read(), heures), getattr(tel, "run_publie", None))
                 with open(fc, "wb") as dst:
                     dst.write(garde)
                 produits.append(fc)
@@ -789,7 +789,7 @@ def interface() -> None:
                 fichiers = executer(cfg, tel)
                 etat["derniers"] = fichiers
                 rp = getattr(tel, "run_publie", None)
-                info_run = (f" · NOAA du {rp:%d/%m} {(rp.hour + 1) % 24:02d} h" if rp else "")
+                info_run = (f" · ICON-EU / NOAA du {rp:%d/%m} {(rp.hour + 1) % 24:02d} h" if rp else "")
                 statut(f"✔ Météo à jour{info_run}", "green")
                 if fichiers:
                     root.after(0, lambda: afficher(fichiers[-1]))

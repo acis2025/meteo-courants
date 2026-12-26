@@ -1897,7 +1897,7 @@ class Visionneuse:
 
     def perimee(self):
         """None si la prévision est utilisable ; sinon (âge en heures, texte de la raison).
-        Périmée = reçue il y a plus de PERIMEE_H heures, ou ne couvre plus l'heure actuelle. Heure Internet
+        Périmée = calculée il y a plus de PERIMEE_H heures, ou ne couvre plus l'heure actuelle. Heure Internet
         inconnue : on ne juge pas (on montre)."""
         if self.d.vide:
             return None
@@ -1911,6 +1911,14 @@ class Visionneuse:
         if age > self.PERIMEE_H:
             return age, f"elle a plus de {self.PERIMEE_H} heures"
         return None
+
+    def _telechargee(self):
+        """Heure de Tunisie du téléchargement, lue dans le nom du fichier (heure Internet) ; None si inconnue."""
+        m = re.search(r"_(\d{8}_\d{4})\.grb2$", os.path.basename(self.d.chemin or ""))
+        try:
+            return dt.datetime.strptime(m.group(1), "%Y%m%d_%H%M") + TUNISIE if m else None
+        except ValueError:
+            return None
 
     def _texte_abonnement(self) -> str:
         """« Abonnement à renouveler » / « Abonnement suspendu »… si l'abonnement empêche de télécharger, sinon ""."""
@@ -2630,7 +2638,11 @@ class Visionneuse:
         lead = self.d.echeances[self.k]
         txt = f"Prévision du {run} (Tunisie) · échéance +{lead:.0f} h"   # vent ICON-EU puis GFS : plus seulement NOAA
         if 0 <= age < 100:
-            txt += f" · reçue il y a {age:.0f} h"
+            txt += f" · calculée il y a {age:.0f} h"      # âge du calcul, pas du téléchargement
+        recu = self._telechargee()
+        if recu:
+            txt += " · téléchargée " + (f"à {recu:%Hh%M}" if h and (h + TUNISIE).date() == recu.date()
+                                        else f"le {recu:%d/%m à %Hh%M}")
         if self.perimee():
             txt += " · PÉRIMÉE : plus affichée — " + (self._texte_abonnement() or "cliquez sur « Télécharger »")
         elif age >= 18:
