@@ -18,6 +18,8 @@ if not exist "%PROJET%\android\preparer_android.py" (
 rem --- cle Google Play : admin\cle_google_play.jks (creee le 12/12 ; l'ancienne cle_publication_play.jks du 21/11
 rem     n'est plus utilisee : mot de passe oublie, jamais envoyee a Google ; gardee sans l'effacer)
 set "CLE=%PROJET%\admin\cle_google_play.jks"
+rem     27/12 : mot de passe oublie -> 2e cle cle_google_play_2.jks (reinitialisation demandee a Google)
+if exist "%PROJET%\admin\cle_google_play_2.jks" set "CLE=%PROJET%\admin\cle_google_play_2.jks"
 set "ALIAS=upload"
 rem --- outils Java (keytool, jarsigner) : JAVA_HOME, sinon le Java installe par Briefcase, sinon le PATH
 set "JBIN="
