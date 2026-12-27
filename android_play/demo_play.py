@@ -1,7 +1,7 @@
 """MODE DÉMONSTRATION de la version Google Play (décision de l'utilisateur, 11/12/2026).
 
 Sans code d'activation valable, l'appli du Play Store montre quand même la carte, réduite :
-les 24 premières heures, vent seulement. Les contrôleurs de Google et les 12 testeurs peuvent ainsi l'ouvrir
+les 3 prochains jours, vent seulement (24 h jusqu'au 27/12/2026, allongé à la demande des testeurs). Les contrôleurs de Google et les 12 testeurs peuvent ainsi l'ouvrir
 (un code est lié à UN téléphone : impossible d'en préparer un pour un téléphone inconnu).
 Avec un code valable, tout redevient comme dans l'APK. Aucun texte ne pousse à payer (règle Google Play).
 
@@ -11,18 +11,18 @@ L'APK habituel n'a pas ce fichier : sans code, il reste fermé comme avant.
 import datetime as dt
 import threading
 
-HEURES_DEMO = 24
-JOURS_DEMO = 2                  # téléchargement réduit en démonstration
+HEURES_DEMO = 84                # depuis le calcul : 72 h à venir + 12 h, l'âge maximal d'une prévision fraîche
+JOURS_DEMO = 4                  # téléchargement réduit en démonstration (il couvre HEURES_DEMO)
 CODES_DEMO = {"UGRD", "VGRD"}   # vent seulement
 NOM_DEMO = "Démonstration"
-ABONNEMENT_DEMO = "Démonstration : vent des 24 premières heures"
-BANDEAU = "Démonstration : vent des 24 premières heures — toutes les prévisions avec un code d'activation (⚙ Paramètres)"
+ABONNEMENT_DEMO = "Démonstration : vent des 3 prochains jours"
+BANDEAU = "Démonstration : vent des 3 prochains jours — toutes les prévisions avec un code d'activation (⚙ Paramètres)"
 
 _fil = threading.local()        # vrai seulement dans le fil d'un téléchargement de démonstration
 
 
 def _filtrer(champs):
-    """Messages GRIB du mode démo : vent, de la 1re échéance à +24 h."""
+    """Messages GRIB du mode démo : vent, de la 1re échéance à +HEURES_DEMO."""
     vent = [c for c in champs if getattr(c, "code", None) in CODES_DEMO]
     if not vent:
         return vent

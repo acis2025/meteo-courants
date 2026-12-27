@@ -74,10 +74,10 @@ Textes complets FR / AR / EN, icône 512, bannières 1024 × 500, cadres des cap
 
 ## Décidé le 11/12 (« Oui » de l'utilisateur, 21:54)
 1. **Mode démonstration** (`demo_play.py`, version Play seulement) : sans code valable, la carte montre le vent
-   des 24 premières heures (téléchargement réduit à 2 jours), avec un bandeau « Démonstration … toutes les
+   des 3 prochains jours (téléchargement réduit à 4 jours ; 24 h jusqu'au 27/12), avec un bandeau « Démonstration … toutes les
    prévisions avec un code d'activation (⚙ Paramètres) ». Le vrai contrôle du code ne change pas ; un code
    suspendu ou expiré retombe en démonstration. Après activation : téléchargement complet tout de suite.
-   Testé ici : sans code → 9 échéances (24 h au pas de 3 h), vent seulement, aucune erreur dans la page.
+   Testé ici : sans code → 29 échéances (84 h depuis le calcul, au pas de 3 h), vent seulement, aucune erreur dans la page.
    Dans Play Console, « Accès à l'application » : « L'appli s'ouvre en démonstration sans identifiant ;
    l'abonnement complet se fait avec un code d'activation lié au téléphone. »
 2. **Politique de confidentialité** publiée par GitHub Pages depuis `docs/` :
