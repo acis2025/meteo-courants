@@ -10,6 +10,7 @@ Crée <projet>/android_play_build/ : copie de android/ avec
   3. aucun texte qui pousse à payer en dehors de l'appli (règle de paiement de Google Play) ;
   3 bis. un MODE DÉMONSTRATION sans code (vent des 3 prochains jours) pour les contrôleurs de Google
      et les testeurs (demo_play.py) ;
+  3 ter. un bouton « Assistance A.C.I.S Marine » dans Paramètres, qui ouvre le site (assistance_play.py) ;
   4. pyproject.toml : identifiant tn.acismarine.play.meteomarinetn (différent de l'APK : les deux appli
      peuvent être installées en même temps, sans conflit de signature) et cible Android 16 (API 36).
 Décisions de l'utilisateur du 11/12/2026 : clé de signature Play autorisée (Play seulement), garder l'APK
@@ -84,6 +85,30 @@ def main() -> None:
         erreur("app.py : ligne « from meteomarinetn import serveur » introuvable (mode démonstration)")
     open(app, "w", encoding="utf-8").write(t)
     print("Mode démonstration installé (sans code : vent des 3 prochains jours)")
+
+    # 2 bis b) bouton « Assistance A.C.I.S Marine » : ouvre le site dans le navigateur du téléphone
+    shutil.copy2(os.path.join(ICI, "assistance_play.py"), os.path.join(PAQUET, "assistance_play.py"))
+    t = open(app, encoding="utf-8").read()
+    for fonction in ("def _activite(app)", "def _sur_ui(activite, f"):
+        if fonction not in t:
+            erreur(f"app.py : « {fonction} » introuvable (bouton Assistance)")
+    t, n = re.subn(r"(?m)^(\s*)demo_play\.installer\(serveur\)$",
+                   lambda m: m.group(0) + "\n" + m.group(1) + "from meteomarinetn import assistance_play"
+                   + "\n" + m.group(1) + "assistance_play.installer("
+                   + "serveur, lambda url: assistance_play.ouvrir_android(_activite(self), _sur_ui, url))",
+                   t, count=1)
+    if n != 1:
+        erreur("app.py : bouton Assistance non installé")
+    open(app, "w", encoding="utf-8").write(t)
+    sys.path.insert(0, ICI)
+    import assistance_play
+    page = os.path.join(PAQUET, "parametres.html")
+    try:
+        html = assistance_play.modifier_page(open(page, encoding="utf-8").read())
+    except ValueError as e:
+        erreur(f"parametres.html : {e} (bouton Assistance)")
+    open(page, "w", encoding="utf-8").write(html)
+    print("Bouton Assistance installé :", assistance_play.URL_ASSISTANCE)
 
     # 2 ter) aucun numéro d'agence dans l'appli Play (décision du 21/11 : les contacts restent sur la page
     #        de téléchargement et la pub) — à refaire ici car carte.html et parametres.html viennent d'appli/
