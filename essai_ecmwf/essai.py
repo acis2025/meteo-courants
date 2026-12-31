@@ -266,10 +266,17 @@ def partie_c(R):
     dec = int((rc - re_).total_seconds() // 3600)
     pas = [h for h in list(range(0, 145, 3)) + list(range(150, 361, 6)) if h >= 120 + dec - 6]
     ch, poids = {}, 0
+    NR = ("10fg", "10fg3", "max_10fg3", "i10fg")
     for h in pas:
         c, tous = champs_ec(re_, h, ("10u", "10v", "10fg", "10fg3", "max_10fg3", "i10fg"))
         poids += sum(map(len, c.values()))
         ch[h] = {n: bilin(o, la, lo) for n, o in c.items()}
+        nr = next((n for n in NR if n in ch[h]), None)          # le nom de la rafale change selon l'échéance
+        R.setdefault("C_rafale_par_pas", {})[h] = nr
+        if nr:
+            ch[h]["raf"] = ch[h][nr]
+            R.setdefault("C_rapport_rafale_vent", {})[h] = round(float(np.mean(ch[h]["raf"]) / np.mean(np.hypot(ch[h]["10u"], ch[h]["10v"]))), 2)
+        R.setdefault("C_noms_rafale_index", {})[h] = [x for x in tous if "fg" in x]
     R["C_parametres_ecmwf"] = tous
     def a(h, n):
         if h in ch: return ch[h][n]
@@ -278,16 +285,14 @@ def partie_c(R):
         return ch[i][n] * (1 - p) + ch[s][n] * p
     champs = grib2.lire_octets(brut)
     gf = {(c.code, c.echeance_h): c for c in champs if c.code in ("UGRD", "VGRD", "GUST")}
-    raf = next((n for n in ("10fg", "10fg3", "max_10fg3", "i10fg") if n in ch[pas[-1]]), None)
-    R["C_rafale"] = raf
     ref = rc.replace(tzinfo=dt.timezone.utc)
     nouv, ecarts = {}, {}
     for (code, h) in sorted(gf, key=lambda x: x[1]):
         if code != "UGRD" or h <= 120 or h + dec > 360: continue
         u, v = a(h + dec, "10u"), a(h + dec, "10v"); f = np.hypot(u, v)
         base = [x or 0.0 for x in gf[("GUST", h)].valeurs] if ("GUST", h) in gf else f
-        if raf:
-            s = min(x for x in pas if x >= h + dec); base = ch[s][raf] if raf in ch[s] else base
+        s = min(x for x in pas if x >= h + dec)
+        base = ch[s].get("raf", base)
         ru = np.maximum(base, f)
         for num, val, niv, ht in ((2, u, 103, 10), (3, v, 103, 10), (22, ru, 1, 0)):
             if num == 22 and ("GUST", h) not in gf: continue
@@ -316,6 +321,8 @@ if __name__ == "__main__":
     R = {"fait": f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC"}
     t0 = time.time(); obs = None
     for nom, f in (("disponibilite", lambda: disponibilite(R)), ("C", lambda: partie_c(R)), ("A", lambda: partie_a(R))):
+        if nom not in os.environ.get("PARTIES", "disponibilite C A").split():
+            continue
         try:
             x = f()
             if nom == "A": obs = x
@@ -326,4 +333,4 @@ if __name__ == "__main__":
         try: partie_b(R, obs)
         except Exception as e: R["ERREUR_B"] = repr(e)
     R["duree_s"] = round(time.time() - t0)
-    json.dump(R, open(os.path.join(ICI, "resultats.json"), "w"), ensure_ascii=False, indent=1)
+    json.dump(R, open(os.path.join(ICI, os.environ.get("SORTIE", "resultats.json")), "w"), ensure_ascii=False, indent=1)
