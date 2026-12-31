@@ -3,7 +3,7 @@ name: Essai ECMWF
 on:
   push:
     branches: [essai-ecmwf]
-    paths: ["essai_ecmwf/essai.py", ".github/workflows/essai_ecmwf.yml"]
+    paths: ["essai_ecmwf/*.py", ".github/workflows/essai_ecmwf.yml"]
 permissions:
   contents: write
 jobs:
@@ -15,17 +15,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install certifi eccodes numpy
+      - run: pip install certifi eccodes numpy copernicusmarine
       - env:
-          GH_TOKEN: ${{ github.token }}
-          PARTIES: C
-          FICHIER: ESSAI_Tunisie_moyenne.grb2
-          REGLE: moyenne
-          SORTIE: resultats_moyenne.json
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
         run: |
-          gh release download meteo -p run.txt -p Tunisie_1h.grb2
-          gh release download verif -p previsions_archive.json || true
-          python essai_ecmwf/essai.py
+          rm -f essai_ecmwf/mer_erreur.txt
+          python essai_ecmwf/mer.py
+      - run: |
           git config user.name robot-essai; git config user.email robot@users.noreply.github.com
-          git add essai_ecmwf/*.json essai_ecmwf/*.grb2
-          git commit -m "Essai ECMWF : resultats [skip ci]"; git push origin HEAD:essai-ecmwf
+          git add essai_ecmwf/mer*; git commit -m "Controle en mer : resultats [skip ci]"; git push origin HEAD:essai-ecmwf
