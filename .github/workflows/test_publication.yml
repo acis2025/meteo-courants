@@ -1,0 +1,28 @@
+name: Test publication ECMWF
+on:
+  push:
+    branches: [publication-ecmwf]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install certifi eccodes numpy
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p t/avant t/apres t/panne
+          gh release download meteo -p "*" -D t/avant
+          (time python preparer_meteo.py t/apres) > t/journal.txt 2>&1 || true
+          sed -i 's#^BASES = .*#BASES = ("https://storage.googleapis.com/ecmwf-inexistant",)#' preparer_ecmwf.py
+          (time python preparer_meteo.py t/panne) > t/journal_panne.txt 2>&1 || true
+          git checkout preparer_ecmwf.py
+          rm -f t/*/vent.grb2 t/*/vagues.grb2 t/*/ciel_brut.grb2 t/panne/Ciel* t/apres/Ciel*
+          git config user.name robot-essai; git config user.email robot@users.noreply.github.com
+          git add t; git commit -m "resultats du test [skip ci]"; git push origin HEAD:publication-ecmwf
