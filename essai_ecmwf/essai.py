@@ -166,6 +166,10 @@ def partie_a(R):
     R["A_demandes"], R["A_lues"] = len(T), len(prev)
     R["A_erreurs"] = {k: [len(v), v[:4]] for k, v in list(err.items())[:15]}
     obs = observations(min(runs), auj)
+    json.dump({"stations": list(STATIONS),
+               "prev": [[m, f"{r:%Y%m%d%H}", h, [[round(x, 2), round(y)] for x, y in v]] for (m, r, h), v in prev.items()],
+               "obs": [[s, f"{t:%Y%m%d%H}", o[0], o[1]] for (s, t), o in obs.items()]},
+              open(os.path.join(ICI, "brut.json"), "w"), separators=(",", ":"))
     R["obs"] = {s: sum(1 for c in obs if c[0] == s) for s in STATIONS}
     arch = json.load(open("previsions_archive.json"))["runs"] if os.path.exists("previsions_archive.json") else {}
     R["runs_clients"] = sorted(arch)
@@ -293,6 +297,17 @@ def partie_c(R):
         base = [x or 0.0 for x in gf[("GUST", h)].valeurs] if ("GUST", h) in gf else f
         s = min(x for x in pas if x >= h + dec)
         base = ch[s].get("raf", base)
+        if os.environ.get("REGLE"):       # vent >= 15 nd chez l'un des deux : force la plus grande, direction ECMWF
+            fg = np.hypot(np.array(gf[("UGRD", h)].valeurs, float), np.array(gf[("VGRD", h)].valeurs, float))
+            k = np.where((np.maximum(f, fg) * KT >= 15) & (fg > f), fg / np.maximum(f, 0.1), 1.0)
+            # vent ECMWF presque nul : sa direction ne veut rien dire, on prend le vecteur GFS
+            nul = (f * KT < 3) & (k > 1)
+            u = np.where(nul, np.array(gf[("UGRD", h)].valeurs, float), u * k)
+            v = np.where(nul, np.array(gf[("VGRD", h)].valeurs, float), v * k)
+            R.setdefault("C_part_renforcee", {})[int(h)] = round(float(np.mean(k > 1)), 2)
+            f = np.hypot(u, v)
+            if ("GUST", h) in gf:
+                base = np.maximum(base, np.array([x or 0.0 for x in gf[("GUST", h)].valeurs]))
         ru = np.maximum(base, f)
         for num, val, niv, ht in ((2, u, 103, 10), (3, v, 103, 10), (22, ru, 1, 0)):
             if num == 22 and ("GUST", h) not in gf: continue

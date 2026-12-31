@@ -18,8 +18,9 @@ jobs:
       - run: pip install certifi eccodes numpy
       - env:
           GH_TOKEN: ${{ github.token }}
-          PARTIES: C
-          SORTIE: resultats_fichier.json
+          PARTIES: C A
+          REGLE: 1
+          SORTIE: resultats_regle.json
         run: |
           gh release download meteo -p run.txt -p Tunisie_1h.grb2
           gh release download verif -p previsions_archive.json || true
