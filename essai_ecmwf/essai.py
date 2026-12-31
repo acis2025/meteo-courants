@@ -290,24 +290,24 @@ def partie_c(R):
     champs = grib2.lire_octets(brut)
     gf = {(c.code, c.echeance_h): c for c in champs if c.code in ("UGRD", "VGRD", "GUST")}
     ref = rc.replace(tzinfo=dt.timezone.utc)
-    nouv, ecarts = {}, {}
+    nouv, ecarts, attendu = {}, {}, {}
     for (code, h) in sorted(gf, key=lambda x: x[1]):
         if code != "UGRD" or h <= 120 or h + dec > 360: continue
         u, v = a(h + dec, "10u"), a(h + dec, "10v"); f = np.hypot(u, v)
         base = [x or 0.0 for x in gf[("GUST", h)].valeurs] if ("GUST", h) in gf else f
         s = min(x for x in pas if x >= h + dec)
         base = ch[s].get("raf", base)
-        if os.environ.get("REGLE"):       # vent >= 15 nd chez l'un des deux : force la plus grande, direction ECMWF
-            fg = np.hypot(np.array(gf[("UGRD", h)].valeurs, float), np.array(gf[("VGRD", h)].valeurs, float))
-            k = np.where((np.maximum(f, fg) * KT >= 15) & (fg > f), fg / np.maximum(f, 0.1), 1.0)
-            # vent ECMWF presque nul : sa direction ne veut rien dire, on prend le vecteur GFS
-            nul = (f * KT < 3) & (k > 1)
-            u = np.where(nul, np.array(gf[("UGRD", h)].valeurs, float), u * k)
-            v = np.where(nul, np.array(gf[("VGRD", h)].valeurs, float), v * k)
-            R.setdefault("C_part_renforcee", {})[int(h)] = round(float(np.mean(k > 1)), 2)
-            f = np.hypot(u, v)
+        if os.environ.get("REGLE") == "moyenne":   # force = moyenne ECMWF/GFS ; direction = moyenne des vecteurs ; rafale = la plus forte
+            gu0, gv0 = (np.array(gf[(k, h)].valeurs, float) for k in ("UGRD", "VGRD"))
+            fm = (f + np.hypot(gu0, gv0)) / 2
+            mu, mv = (u + gu0) / 2, (v + gv0) / 2
+            n = np.hypot(mu, mv); petit = n < 0.05 * np.maximum(fm, 0.1)      # vents opposés : direction ECMWF
+            du, dv, n = np.where(petit, u, mu), np.where(petit, v, mv), np.where(petit, np.maximum(f, 1e-6), n)
+            u, v = du / n * fm, dv / n * fm
+            f = fm
             if ("GUST", h) in gf:
                 base = np.maximum(base, np.array([x or 0.0 for x in gf[("GUST", h)].valeurs]))
+        attendu[h] = f
         ru = np.maximum(base, f)
         for num, val, niv, ht in ((2, u, 103, 10), (3, v, 103, 10), (22, ru, 1, 0)):
             if num == 22 and ("GUST", h) not in gf: continue
@@ -316,7 +316,7 @@ def partie_c(R):
         gu, gv = np.array(gf[("UGRD", h)].valeurs, float), np.array(gf[("VGRD", h)].valeurs, float)
         ecarts[int(h)] = round(float(np.mean(np.abs(f - np.hypot(gu, gv))) * KT), 1)
     fic = pi.remplacer_vent(brut, nouv)
-    open(os.path.join(ICI, "ESSAI_Tunisie_ICON_ECMWF_GFS.grb2"), "wb").write(fic)
+    open(os.path.join(ICI, os.environ.get("FICHIER", "ESSAI_Tunisie_ICON_ECMWF_GFS.grb2")), "wb").write(fic)
     ctrl = grib2.lire_octets(fic)
     m = lambda cc, h: np.hypot(*[np.array(next(c for c in cc if c.code == k and c.echeance_h == h).valeurs, float) for k in ("UGRD", "VGRD")]) * KT
     hs = sorted(h for k, h in gf if k == "UGRD")
@@ -328,7 +328,7 @@ def partie_c(R):
               "telecharge_ecmwf_Mo": round(poids / 1e6), "derniere_heure_ecmwf": max(h for h, _ in nouv),
               "ecart_ICON_ECMWF_a_120h_kt": None if ec0 is None else round(float(np.mean(np.abs(ec0 - np.hypot(icu, icv) * KT))), 1),
               "ecart_moyen_ECMWF_GFS_kt": {h: ecarts[h] for h in ecarts if h % 24 == 0},
-              "relecture_exacte": bool(np.max(np.abs(m(ctrl, h1) - np.hypot(a(h1 + dec, "10u"), a(h1 + dec, "10v")) * KT)) < 0.05),
+              "relecture_ecart_max_kt": round(float(max(np.max(np.abs(m(ctrl, h) - attendu[h] * KT)) for h in attendu)), 3),
               "vent_max_kt": round(float(max(np.max(m(ctrl, h)) for h in hs)), 1), "grille": g}
 
 
