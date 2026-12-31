@@ -789,7 +789,7 @@ def interface() -> None:
                 fichiers = executer(cfg, tel)
                 etat["derniers"] = fichiers
                 rp = getattr(tel, "run_publie", None)
-                info_run = (f" · ICON-EU / NOAA du {rp:%d/%m} {(rp.hour + 1) % 24:02d} h" if rp else "")
+                info_run = (f" · ICON-EU / ECMWF / NOAA du {rp:%d/%m} {(rp.hour + 1) % 24:02d} h" if rp else "")
                 statut(f"✔ Météo à jour{info_run}", "green")
                 if fichiers:
                     root.after(0, lambda: afficher(fichiers[-1]))

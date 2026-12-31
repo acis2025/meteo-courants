@@ -179,7 +179,7 @@
   <div id="mActions"></div>
   <div class="contacts">Sfax : <b>22 633 254</b><br>Kélibia : <b>94 596 447</b><br>Commerce Divers et Services</div>
   <div class="contacts" style="font-size:12px;color:#56607a" id="mRun"></div>
-  <div class="sign">Météo Marine Tunisie · v1.2026 · créé par Claude @ A.C.I.S<br>© 2026 A.C.I.S Marine — Tous droits réservés<br>Données NOAA GFS 0.25° et GFS-Wave · Courants : E.U. Copernicus Marine Service — ne remplace pas les bulletins officiels.</div>
+  <div class="sign">Météo Marine Tunisie · v1.2026 · créé par Claude @ A.C.I.S<br>© 2026 A.C.I.S Marine — Tous droits réservés<br>Vent combiné : DWD ICON-EU, ECMWF (CC BY 4.0), NOAA GFS · Vagues, pluie : NOAA · Courants : E.U. Copernicus Marine Service — ne remplace pas les bulletins officiels.</div>
 </div></div>
 <script>
 "use strict";
@@ -488,7 +488,7 @@ const COUCHES = {
   maree: { ech: ECH_MAREE, reg: true, pos: surEchelle(ECH_MAREE), table: tableReg(ECH_MAREE), unite: "m",
            grad: ["-1", "-0.5", "-0.2", "0", "+0.2", "+0.5", "+1"] }
 };
-const MODELES = { vide: "aucune couche (carte vide)", vent: "vent NOAA GFS 25 km", vagues: "vagues NOAA GFS-Wave", courant: "courant Copernicus Marine",
+const MODELES = { vide: "aucune couche (carte vide)", vent: "vent combiné ICON-EU · ECMWF · GFS", vagues: "vagues NOAA GFS-Wave", courant: "courant Copernicus Marine",
                   maree: "hauteur d'eau Copernicus Marine (marée + effet du vent)" };
 const COUCHE_IC = { vent: ["💨", "Vent"], vagues: ["🌊", "Vagues"], courant: ["🧭", "Courant"], maree: ["🌙", "Marée"], vide: ["🗺️", "Vide"] };
 function courant(k, la, lo) {         // {kt, vers} ou null
@@ -1211,7 +1211,7 @@ cv.addEventListener("wheel", e => { e.preventDefault(); vue.z *= e.deltaY < 0 ? 
 for (const id of ["logo", "logo2"]) { const im = document.getElementById(id); if (CONFIG.logo) im.src = CONFIG.logo; }
 document.getElementById("mClient").textContent = CONFIG.client || "";
 document.getElementById("mAbo").textContent = CONFIG.abonnement || "";
-document.getElementById("mRun").textContent = "Prévision NOAA du " + RUN.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+document.getElementById("mRun").textContent = "Prévision du " + RUN.toISOString().slice(0, 16).replace("T", " ") + " UTC";
 (CONFIG.actions || []).forEach(([texte, js, secondaire]) => {
   const b = document.createElement("button"); b.className = "action" + (secondaire ? " sec" : ""); b.textContent = texte;
   b.onclick = () => { try { (new Function(js))(); } catch (e) {} }; document.getElementById("mActions").appendChild(b);

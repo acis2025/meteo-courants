@@ -1192,7 +1192,7 @@ class Visionneuse:
         tk.Label(droite, text="A.C.I.S Marine\nSfax 22 633 254 · Kélibia 94 596 447",
                  bg=BLEU, fg="white", font=("Segoe UI", 9, "bold"), justify="center",
                  pady=5).pack(side="bottom", fill="x")
-        tk.Label(droite, text="DWD ICON-EU · NOAA GFS · GFS-Wave · Copernicus Marine",   # DWD : licence CC BY 4.0
+        tk.Label(droite, text="Vent combiné : DWD ICON-EU · ECMWF · NOAA GFS\nGFS-Wave · Copernicus Marine",   # DWD, ECMWF : licence CC BY 4.0
                  bg="#f7f8fc", fg="#6b7290", font=("Segoe UI", 7), wraplength=S(355),
                  justify="center").pack(side="bottom", fill="x", pady=(2, 3))
         cmd = tk.Frame(droite, bg="#f7f8fc")
