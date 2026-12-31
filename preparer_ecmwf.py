@@ -1,11 +1,11 @@
 """
 Vent ECMWF (IFS 0,1°, données ouvertes) pour le robot météo — A.C.I.S Marine / Météo Marine Tunisie.
 
-Décision de l'utilisateur du 31/12/2026 (« Publie ») : vent = LE PLUS FORT de deux modèles,
-ICON-EU et ECMWF jusqu'à +120 h, puis ECMWF et GFS (GFS seul quand ECMWF s'arrête).
-  force     : la plus forte des deux
+Vent = MOYENNE de deux modèles : ICON-EU et ECMWF jusqu'à +120 h, puis ECMWF et GFS (GFS seul quand ECMWF s'arrête).
+  force     : moyenne des deux forces (vent le plus probable)
   direction : moyenne des deux vecteurs (celle du plus fort si les deux vents sont presque opposés)
-  rafales   : la plus forte des deux
+  rafales   : la plus forte des deux (marge de prudence)
+Remplace la règle « le plus fort des deux » du 31/12/2026, qui gardait trop de marins au port pour rien.
 Mesuré avec le vent satellite, à 10 km des côtes et plus (5 semaines) : voir COORDINATION.md, 31/12.
 
 Seuls les runs ECMWF de 00 h et 12 h UTC vont jusqu'à +360 h ; ils sont prêts environ 9 h 40 après leur heure :
@@ -92,8 +92,8 @@ def _interpoler(octets: bytes, lats, lons) -> np.ndarray:
     return r
 
 
-def le_plus_fort(octets: bytes, log=print) -> bytes:
-    """Fichier de vent (ICON-EU puis GFS) -> même fichier avec le plus fort de ce vent et de celui d'ECMWF."""
+def combiner(octets: bytes, log=print) -> bytes:
+    """Fichier de vent (ICON-EU puis GFS) -> même fichier avec la moyenne de ce vent et de celui d'ECMWF, et la plus forte des rafales."""
     fin = time.time() + DUREE_MAX_S
     champs = [c for c in grib2.lire_octets(octets) if c.code in ("UGRD", "VGRD", "GUST")]
     g = next(c for c in champs if c.code == "UGRD")
@@ -136,15 +136,15 @@ def le_plus_fort(octets: bytes, log=print) -> bytes:
         u1, v1 = actuel[("UGRD", h)], actuel[("VGRD", h)]
         u2, v2 = valeur(h + dec, "u"), valeur(h + dec, "v")
         f1, f2 = np.hypot(u1, v1), np.hypot(u2, v2)
-        f = np.maximum(f1, f2)
+        f, fort = (f1 + f2) / 2, np.maximum(f1, f2)
         mu, mv = u1 + u2, v1 + v2
-        oppose = np.hypot(mu, mv) < 0.1 * np.maximum(f, 0.1)
+        oppose = np.hypot(mu, mv) < 0.1 * np.maximum(fort, 0.1)
         mu = np.where(oppose, np.where(f1 >= f2, u1, u2), mu)
         mv = np.where(oppose, np.where(f1 >= f2, v1, v2), mv)
         n = np.maximum(np.hypot(mu, mv), 1e-6)
         sortie = [(2, mu / n * f, 103, 10), (3, mv / n * f, 103, 10)]
         if ("GUST", h) in actuel:
-            r = np.maximum(actuel[("GUST", h)], f)
+            r = np.maximum(actuel[("GUST", h)], fort)
             r2 = ec[min(x for x in pas if x >= h + dec)].get("raf")
             sortie.append((22, r if r2 is None else np.maximum(r, r2), 1, 0))
         for num, val, niveau, hauteur in sortie:
@@ -152,5 +152,5 @@ def le_plus_fort(octets: bytes, log=print) -> bytes:
                 raise RuntimeError(f"valeurs manquantes à +{h} h")
             nouveaux[(float(h), num)] = message(0, 2, num, ref, h * 60, g.lat1, g.lon1, g.dlat, g.dlon, g.ni, g.nj,
                                                 [float(x) for x in val], decimales=2, centre=98, niveau=niveau, hauteur=hauteur)
-    log(f"ECMWF {run:%Y%m%d%H} (décalage {dec} h) : {len(nouveaux)} champs, vent le plus fort des deux")
+    log(f"ECMWF {run:%Y%m%d%H} (décalage {dec} h) : {len(nouveaux)} champs, vent moyen des deux, rafale la plus forte")
     return remplacer_vent(octets, nouveaux)

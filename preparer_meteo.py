@@ -1,7 +1,7 @@
 """
 Robot météo — A.C.I.S Marine / Météo Marine Tunisie.
 Depuis le 11/12/2026 : vent et rafales des 5 premiers jours = ICON-EU (DWD, voir preparer_icon.py), GFS au-delà.
-Depuis le 31/12/2026 : vent = le plus fort entre ce vent et celui d'ECMWF (voir preparer_ecmwf.py).
+Depuis le 31/12/2026 : vent = moyenne de ce vent et de celui d'ECMWF, rafale la plus forte des deux (voir preparer_ecmwf.py).
 Vérifie toutes les heures si NOAA a publié un nouveau run GFS (toutes les 6 h) et le prend aussitôt, télécharge chez NOAA vent + rafales + vagues sur la zone Tunisie
 (16 jours, pas 1 h pendant 5 jours puis 3 h) et publie deux fichiers :
   Tunisie_1h.grb2 : complet (1 h puis 3 h)
@@ -116,10 +116,10 @@ def main():
         print("Vent des 5 premiers jours : ICON-EU ; au-delà : GFS")
     except Exception as e:                           # noqa: BLE001  ICON-EU absent ou en panne : on garde GFS
         print("ICON-EU non utilisé, vent GFS gardé :", e)
-    try:                                             # le plus fort de deux modèles : ECMWF en plus (31/12)
+    try:                                             # moyenne de deux modèles : ECMWF en plus (31/12)
         import preparer_ecmwf
         vent_sans = open(f1, "rb").read()
-        avec = preparer_ecmwf.le_plus_fort(vent_sans)
+        avec = preparer_ecmwf.combiner(vent_sans)
         if len(grib2.lire_octets(avec)) != len(grib2.lire_octets(vent_sans)):
             raise RuntimeError("nombre de champs différent")
         open(f1, "wb").write(avec)
