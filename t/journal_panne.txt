@@ -1,0 +1,19 @@
+Vent (GFS 0.25°) : run du 31/12/2026 06h UTC, 209 échéances jusqu'à +384 h
+  -> t/panne/vent.grb2 (2.7 Mo, 209/209 échéances)
+ICON-EU ('20261231', '06') : 18009 cellules pour 65x49 nœuds
+ICON-EU : 362 champs préparés
+Vent des 5 premiers jours : ICON-EU ; au-delà : GFS
+ECMWF non utilisé, vent inchangé : aucun run ECMWF assez récent
+Vagues (GFS-Wave 0.25°) : run du 31/12/2026 06h UTC, 209 échéances jusqu'à +384 h
+  -> t/panne/vagues.grb2 (2.0 Mo, 209/209 échéances)
+Tunisie_1h.grb2 5.03 Mo
+Tunisie_3h.grb2 3.0 Mo
+Pluie et nuages (GFS 0.25°) : run du 31/12/2026 06h UTC, 208 échéances jusqu'à +384 h
+  -> t/panne/ciel_brut.grb2 (3.6 Mo, 208/208 échéances)
+Ciel_1h.grb2 1.9 Mo
+Ciel_3h.grb2 1.15 Mo
+Run ('20261231', '06')
+
+real	7m39.387s
+user	0m24.235s
+sys	0m3.727s
