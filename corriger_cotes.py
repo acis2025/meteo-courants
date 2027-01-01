@@ -87,6 +87,7 @@ def corriger(octets: bytes, log=print) -> bytes:
     M = _poids(c0, la, lo)
     ML = M[:, noeuds]
     S = np.linalg.solve(ML.T @ ML + RAPPEL * np.eye(len(noeuds)), ML.T)
+    voisins = ML > 0                                       # points de mer servis par chaque nœud de côte
     w = np.clip((FIN - dist) / (FIN - PLEIN), 0, 1)
     ic, ec = _icon(ref, la, lo, heures), _ecmwf(ref, la, lo, heures)
     neufs, controle = {}, []
@@ -101,8 +102,13 @@ def corriger(octets: bytes, log=print) -> bytes:
         mu, mv = np.where(opp, np.where(fi >= fe, iu, eu), mu), np.where(opp, np.where(fi >= fe, iv, ev), mv)
         s = np.maximum(np.hypot(mu, mv), 1e-6)
         t = min(1.0, (H_FIN - h) / (H_FIN - H_PLEIN))
-        u[noeuds] += t * (S @ (w * (mu / s * fort - cu)))
-        v[noeuds] += t * (S @ (w * (mv / s * fort - cv)))
+        nu = u[noeuds] + S @ (w * (mu / s * fort - cu))
+        nv = v[noeuds] + S @ (w * (mv / s * fort - cv))
+        # jamais plus fort que le plus fort vent des modèles (ou du fichier) autour du nœud
+        plafond = np.maximum(np.where(voisins, np.maximum(fort, np.hypot(cu, cv))[:, None], 0).max(0), np.hypot(u[noeuds], v[noeuds]))
+        r = np.minimum(1.0, plafond / np.maximum(np.hypot(nu, nv), 1e-6))
+        u[noeuds] += t * (nu * r - u[noeuds])
+        v[noeuds] += t * (nv * r - v[noeuds])
         f = np.hypot(u, v)
         controle.append((np.hypot(cu, cv), fi, fe, np.hypot(M @ u, M @ v)))
         if not np.isfinite(f).all() or f.max() > 60:
