@@ -1,0 +1,18 @@
+# ESSAI seulement (branche essai-avis-inm) : le robot peut-il lire l'avis de l'INM ? Ne publie rien.
+name: Essai avis INM
+on:
+  push:
+    branches: [essai-avis-inm]
+    paths: [".github/workflows/essai_avis_inm.yml"]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for u in https://www.meteo.tn/index.php/fr/bms https://meteo.tn/index.php/fr/bms; do
+            curl -sSL -m 40 -o p.html -w "$u %{http_code} %{size_download} %{time_total}s\n" "$u" || echo "echec $u"
+          done
+          grep -c "Zones menac" p.html || true
