@@ -1,0 +1,23 @@
+# ESSAI seulement (branche essai-icon2i). Ne publie aucune release : aucun effet sur les clients.
+name: Essai ICON-2I
+on:
+  push:
+    branches: [essai-icon2i]
+    paths: ["essai_icon2i/*.py", ".github/workflows/essai_icon2i.yml"]
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      - run: |
+          python essai_icon2i/telecharger.py
+          git config user.name robot-essai; git config user.email robot@users.noreply.github.com
+          git add essai_icon2i
+          git commit -m "Essai ICON-2I : previsions aux points satellite [skip ci]"; git push origin HEAD:essai-icon2i
