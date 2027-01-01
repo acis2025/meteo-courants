@@ -1,2 +1,16 @@
+Vent (GFS 0.25°) : run du 01/01/2027 12h UTC, 209 échéances jusqu'à +384 h
+  -> ./vent.grb2 (2.7 Mo, 209/209 échéances)
+ICON-EU ('20270101', '12') : 18009 cellules pour 65x49 nœuds
+ICON-EU : 362 champs préparés
+Vent des 5 premiers jours : ICON-EU ; au-delà : GFS
+ECMWF 2027010100 (décalage 12 h) : 591 champs, vent moyen des deux, rafale la plus forte
 Côtes : 202 nœuds recalculés sur 3185, 360 champs
-5162142 -> 5166520 octets, 65 s
+Vagues (GFS-Wave 0.25°) : run du 01/01/2027 12h UTC, 209 échéances jusqu'à +384 h
+  -> ./vagues.grb2 (2.0 Mo, 209/209 échéances)
+Tunisie_1h.grb2 5.17 Mo
+Tunisie_3h.grb2 3.15 Mo
+Pluie et nuages (GFS 0.25°) : run du 01/01/2027 12h UTC, 208 échéances jusqu'à +384 h
+  -> ./ciel_brut.grb2 (3.5 Mo, 208/208 échéances)
+Ciel_1h.grb2 1.84 Mo
+Ciel_3h.grb2 1.07 Mo
+Run ('20270101', '12')
