@@ -79,30 +79,45 @@
   #navire .demo { background:#fff3c4; color:#7a5b00; font-size:11px; padding:4px 16px; }
   /* bas : frise du temps + légende */
   #bas { position:fixed; left:0; right:0; bottom:0; z-index:5; }
-  #bulle { position:absolute; bottom:100%; transform:translate(-50%, -6px); background:var(--verre); padding:6px 14px; border-radius:18px;
-           font-size:20px; font-weight:800; white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,.35); pointer-events:none; }
-  #bulle small { font-size:12px; color:#aab3e6; font-weight:600; margin-left:6px; }
-  #frise { position:relative; display:flex; align-items:stretch; background:rgba(28,22,80,.92); height:64px; }
-  #lecture { width:52px; flex:0 0 52px; border:none; background:transparent; color:#fff; font-size:30px; }
-  #bVit { flex:0 0 46px; margin:12px 4px 12px 0; border:1.5px solid rgba(255,255,255,.55); border-radius:12px; background:transparent; color:#fff; font-size:15px; font-weight:700; }
-  #bPas { flex:0 0 46px; margin:12px 4px 12px 0; border:1.5px solid rgba(255,255,255,.55); border-radius:12px; background:transparent;
-          color:#fff; font-size:13px; font-weight:800; }
-  #piste { position:relative; flex:1; overflow:hidden; }
+  #frise { display:flex; flex-direction:column; background:#161c44; box-shadow:0 -2px 10px rgba(0,0,0,.35); }
+  /* barre des boutons (au-dessus) : lecture, heure précédente, date, heure suivante, pas, vitesse */
+  #commandes { display:flex; align-items:center; gap:6px; height:52px; padding:0 8px; }
+  #commandes button { flex:0 0 auto; height:40px; border:none; border-radius:12px; background:rgba(255,255,255,.11); color:#fff; padding:0;
+                      font:700 14px "Segoe UI",Roboto,system-ui,sans-serif; display:flex; align-items:center; justify-content:center; }
+  #commandes button:active { background:rgba(255,255,255,.28); }
+  #commandes svg { width:20px; height:20px; fill:currentColor; display:block; }
+  #commandes #lecture { width:44px; background:#fff; color:#161c44; }
+  #bPrec, #bSuiv { width:36px; }
+  #bPas, #bVit { width:42px; }
+  #bulle { flex:1 1 0; min-width:0; text-align:center; font-size:17px; font-weight:800; line-height:1.15; white-space:nowrap; }
+  #bulle small { display:block; font-size:11.5px; color:#aab3e6; font-weight:600; }
+  @media (max-width:345px) { #commandes { gap:4px; padding:0 5px; } #bulle { font-size:14px; } #commandes #bPas, #commandes #bVit, #bPrec, #bSuiv { width:34px; } #commandes #lecture { width:40px; } #bulle small { font-size:10px; } }
+  /* frise des jours : toute la largeur */
+  #piste { position:relative; height:76px; overflow:hidden; border-top:1px solid rgba(255,255,255,.1); }
   #bande { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #jourSel { position:absolute; top:2px; height:31px; border-radius:6px; background:#2f6bff; }
   #curseur { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; }
-/* heure affichée : curseur bleu foncé à cœur blanc, comme sur le PC (visible sur toutes les couleurs) */
-  #trait { position:absolute; top:3px; height:44px; width:12px; transform:translateX(-50%); border-radius:4px; pointer-events:none;
-           background:linear-gradient(90deg,transparent 4px,#fff 4px 8px,transparent 8px) 0 4px/100% 36px no-repeat, #1b265e;
-           box-shadow:0 0 0 1.5px #fff, 0 1px 5px rgba(0,0,0,.6); }
-  #legende2 { position:relative; height:22px; display:none; align-items:center; padding:0 10px; font-size:12px; font-weight:700; }
-  #legende2 .grad { position:absolute; inset:0; }
-  #legende2 .nums { position:relative; flex:1; display:flex; justify-content:space-between; padding-right:96px; text-shadow:0 0 3px #000; }
-  #legende2 .unite { position:absolute; right:10px; text-shadow:0 0 3px #000; }
-  #legende { position:relative; height:32px; display:flex; align-items:center; padding:0 10px; font-size:15px; font-weight:700;
-             text-shadow:0 1px 2px rgba(0,0,0,.7); }
-  #legende .grad { position:absolute; inset:0; }
-  #legende .nums { position:relative; flex:1; display:flex; justify-content:space-between; padding-right:44px; }
-  #legende .unite { position:absolute; right:12px; }
+  /* heure affichée : trait blanc avec une poignée ronde en bas */
+  #trait { position:absolute; top:35px; height:30px; width:3px; margin-left:-1.5px; background:#fff; pointer-events:none;
+           box-shadow:0 0 0 1px rgba(15,18,50,.75); }
+  #trait::after { content:""; position:absolute; left:50%; bottom:-7px; width:14px; height:14px; margin-left:-7px; border-radius:50%;
+                  background:#fff; box-shadow:0 0 0 1.5px #161c44, 0 1px 4px rgba(0,0,0,.6); }
+  @media (orientation:landscape) and (max-height:520px) {   /* téléphone couché : tout sur une ligne */
+    #frise { flex-direction:row; }
+    #commandes { flex:0 0 372px; height:76px; }
+    #piste { flex:1; border-top:none; border-left:1px solid rgba(255,255,255,.1); }
+  }
+  /* échelles de couleurs : debout à gauche de la carte, le plus fort en haut (pluie : à côté) */
+  .echelle { position:fixed; left:8px; bottom:140px; width:34px; height:min(400px, calc(100vh - 276px)); z-index:3; display:none; flex-direction:column;
+             pointer-events:none; border-radius:10px; overflow:hidden; background:#161c44; box-shadow:0 2px 8px rgba(0,0,0,.45);
+             font-size:13px; font-weight:800; text-align:center; }
+  #legende2 { left:48px; }
+  .echelle .unite { flex:0 0 auto; font-size:11.5px; line-height:1.15; padding:4px 0; }
+  .echelle .corps { position:relative; flex:1; }
+  .echelle .grad, .echelle .nums { position:absolute; inset:0; }
+  .echelle .nums { text-shadow:0 0 3px #000, 0 1px 2px #000, 0 0 2px #000; }
+  .echelle .nums span { position:absolute; left:0; right:0; line-height:16px; transform:translateY(50%); }
+  @media (orientation:landscape) and (max-height:520px) { .echelle { bottom:86px; height:calc(100vh - 214px); font-size:11px; } .echelle .nums span { line-height:11px; } }
   /* menu */
   #menu { position:fixed; inset:0; z-index:9; background:rgba(8,10,30,.55); display:none; }
   #menu .panneau { position:absolute; left:0; top:0; bottom:0; width:min(86vw,340px); background:#fff; color:#1d2433; padding:18px 16px;
@@ -157,15 +172,19 @@
 <div id="fiche"></div>
 <div id="navire"></div>
 <div id="bas">
-  <div id="bulle"></div>
   <div id="frise">
-    <button id="lecture">▶</button>
-    <button id="bPas">1 h</button>
-    <button id="bVit" title="Vitesse de l'animation">1×</button>
-    <div id="piste"><canvas id="bande"></canvas><div id="trait"></div><input type="range" id="curseur" min="0" value="0" step="1"></div>
+    <div id="commandes">
+      <button id="lecture" aria-label="Lecture"></button>
+      <button id="bPrec" aria-label="Heure précédente"><svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5 2-2L12 12l5.5-5.5z"/></svg></button>
+      <div id="bulle"></div>
+      <button id="bSuiv" aria-label="Heure suivante"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 16 12l-7.5 7.5-2-2L12 12 6.5 6.5z"/></svg></button>
+      <button id="bPas" title="Pas de temps">1 h</button>
+      <button id="bVit" title="Vitesse de l'animation">1×</button>
+    </div>
+    <div id="piste"><div id="jourSel"></div><canvas id="bande"></canvas><div id="trait"></div><input type="range" id="curseur" min="0" value="0" step="1"></div>
   </div>
-  <div id="legende2"><div class="grad" id="legGrad2"></div><div class="nums" id="legNums2"></div><div class="unite" id="unite2">mm/h (terre)</div></div>
-  <div id="legende"><div class="grad" id="legGrad"></div><div class="nums" id="legNums"></div><div class="unite" id="legUnite"></div></div>
+  <div id="legende2" class="echelle"><div class="unite" id="unite2"></div><div class="corps"><div class="grad" id="legGrad2"></div><div class="nums" id="legNums2"></div></div></div>
+  <div id="legende" class="echelle"><div class="unite" id="legUnite"></div><div class="corps"><div class="grad" id="legGrad"></div><div class="nums" id="legNums"></div></div></div>
 </div>
 <div id="menu"><div class="panneau">
   <div class="marque"><img id="logo2" alt=""><div><div class="t1">A.C.I.S MARINE</div><div class="t2">Météo Marine Tunisie</div></div></div>
@@ -811,16 +830,16 @@ function majIdx() {
 }
 const plusProche = h => IDX.reduce((a, i) => Math.abs(PAS[i] - h) < Math.abs(PAS[a] - h) ? i : a, IDX[0]);
 function majTemps() {
-  const piste = document.getElementById("piste"), Wp = piste.clientWidth;
-  const xf = xFrise(PAS[k], Wp), x = piste.getBoundingClientRect().left + xf;
+  const Wp = document.getElementById("piste").clientWidth, xf = xFrise(PAS[k], Wp);
   const d = tunis(PAS[k]), utc = new Date(RUN.getTime() + PAS[k] * 3600e3);
-  const bulle = document.getElementById("bulle");
-  bulle.innerHTML = `${JC[d.getUTCDay()]} ${d.getUTCDate()} · ${hh(d)}<small>${hh(utc)} UTC</small>`;
-  const bw = bulle.offsetWidth; bulle.style.left = Math.max(bw / 2 + 6, Math.min(window.innerWidth - bw / 2 - 6, x)) + "px";
+  document.getElementById("bulle").innerHTML = `${JC[d.getUTCDay()]} ${d.getUTCDate()} · ${hh(d)}<small>${MOIS[d.getUTCMonth()]} · ${hh(utc)} UTC</small>`;
   document.getElementById("trait").style.left = xf + "px";
+  // jour affiché : pastille bleue derrière son nom
+  const m = PAS[k] - d.getUTCHours(), a = xFrise(Math.max(0, m), Wp), b = xFrise(Math.min(HMAX, m + 24), Wp), j = document.getElementById("jourSel");
+  j.style.left = a + "px"; j.style.width = Math.max(0, b - a) + "px";
   majFrise();
 }
-// frise comme sur le PC : bande colorée par la force du vent (couleurs de la carte), jours écrits dedans, graduations dessous
+// frise : les jours en haut, dessous le profil du vent (hauteur et couleur = force, couleurs de la carte)
 const FRISE_M = 8;                                     // marge de chaque côté (= demi-largeur du curseur tactile)
 const xFrise = (h, Wp) => FRISE_M + h / HMAX * (Wp - 2 * FRISE_M);
 let friseCle = "", friseMin = null;
@@ -855,44 +874,43 @@ function dessinerFrise(Wp, vents) {
   const c = document.getElementById("bande"), Hp = c.clientHeight || 64, r = window.devicePixelRatio || 1;
   c.width = Math.round(Wp * r); c.height = Math.round(Hp * r);
   const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
-  const haut = 8, bas = 41, x0 = FRISE_M, x1 = Wp - FRISE_M, V = COUCHES.vent, nb = V.table.length / 3;
+  const haut = 36, bas = 65, x0 = FRISE_M, x1 = Wp - FRISE_M, V = COUCHES.vent, nb = V.table.length / 3;
   if (x1 - x0 < 20) return;
-  // couleurs : dégradé continu entre deux prévisions
+  const police = "px Segoe UI, Roboto, sans-serif";
+  g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x0, haut, x1 - x0, bas - haut);
+  // profil du vent, continu entre deux prévisions ; échelle fixe (35 nds = pleine hauteur) : un jour calme reste bas
   let e = 0;
   for (let x = x0; x < x1; x++) {
     const h = (x - x0) / (x1 - x0) * HMAX; while (e < PAS.length - 2 && PAS[e + 1] <= h) e++;
-    const a = vents && vents[e], b = vents && vents[Math.min(e + 1, PAS.length - 1)];
-    const v = a == null ? b : b == null ? a : a + (b - a) * Math.min(1, Math.max(0, (h - PAS[e]) / Math.max(1, PAS[Math.min(e + 1, PAS.length - 1)] - PAS[e])));
-    const q = v == null ? -1 : Math.min(nb - 1, Math.round(v / V.max * (nb - 1))) * 3;
-    g.fillStyle = q < 0 ? "#39407a" : `rgb(${V.table[q]},${V.table[q + 1]},${V.table[q + 2]})`;
-    g.fillRect(x, haut, 1.5, bas - haut);
+    const s = Math.min(e + 1, PAS.length - 1), a = vents && vents[e], b = vents && vents[s];
+    const v = a == null ? b : b == null ? a : a + (b - a) * Math.min(1, Math.max(0, (h - PAS[e]) / Math.max(1, PAS[s] - PAS[e])));
+    if (v == null) continue;
+    const q = Math.min(nb - 1, Math.round(v / V.max * (nb - 1))) * 3, l = Math.min(1, x1 - x), y = bas - 5 - (bas - haut - 5) * Math.min(1, v / 35);
+    g.fillStyle = `rgb(${V.table[q]},${V.table[q + 1]},${V.table[q + 2]})`; g.fillRect(x, y, l + .3, bas - y);
   }
-  g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.strokeRect(x0 - .5, haut - .5, x1 - x0 + 1, bas - haut + 1);
-  // graduations : minuit (grand trait), puis toutes les 6 h ou 12 h selon la place ; heures écrites si possible
-  const pj = (x1 - x0) / HMAX * 24, h0 = tunis(0).getUTCHours(), pasG = pj >= 22 ? 6 : 12, pasH = pj >= 130 ? 6 : pj >= 64 ? 12 : 0;
-  g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-  for (let h = -h0; h <= HMAX; h += pasG) {
+  const h0 = tunis(0).getUTCHours(), pj = (x1 - x0) / HMAX * 24;
+  const now = CONFIG.maintenant ? (new Date(CONFIG.maintenant).getTime() + performance.now() - RUN.getTime()) / 3600e3 : -1;
+  if (now > 0) { g.fillStyle = "rgba(22,28,68,.6)"; g.fillRect(x0, haut, xFrise(Math.min(now, HMAX), Wp) - x0, bas - haut); }   // heures passées : assombries
+  // graduations : trait fin à minuit, repère à midi (toutes les 6 h si la place le permet)
+  for (let h = -h0; h <= HMAX; h += pj >= 60 ? 6 : 12) {
     if (h < 0) continue;
     const x = xFrise(h, Wp), hl = (h + h0) % 24;
-    if (hl === 0) { g.fillStyle = "#fff"; g.fillRect(x - .75, haut, 1.5, bas - haut + 8); }
-    else { g.fillStyle = "rgba(255,255,255,.75)"; g.fillRect(x - .5, bas + 1, 1, hl === 12 ? 5 : 3); }
-    if (pasH && hl && hl % pasH === 0 && x < x1 - 8) { g.font = "600 11px Segoe UI, Roboto, sans-serif"; g.fillStyle = "#cfd5f5"; g.fillText(String(hl).padStart(2, "0") + "h", x, 55); }
+    if (hl === 0) { g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(x - .5, 4, 1, bas - 4); }
+    else { g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(x - .5, bas, 1, hl === 12 ? 5 : 3); }
   }
-  // jours : « ven. 1 » dans la bande, ou le numéro dans la bande et l'initiale dessous si la place manque
+  // jours : le nom en petit (« lun »), le numéro en gras dessous
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const petit = pj < 26;
   for (let h = -h0; h < HMAX; h += 24) {
-    const a = xFrise(Math.max(0, h), Wp), b = xFrise(Math.min(HMAX, h + 24), Wp), l = b - a, d = tunis(Math.max(0, h)), m = (a + b) / 2;
-    const large = l >= 50, t = large ? `${JC[d.getUTCDay()]} ${d.getUTCDate()}` : String(d.getUTCDate());
-    g.font = `800 ${large ? 15 : l >= 20 ? 13 : 11}px Segoe UI, Roboto, sans-serif`;
-    if (g.measureText(t).width > l + 3 || (pj < 15 && d.getUTCDate() > 9 && d.getUTCDate() % 2)) continue;   // petit écran : un numéro sur deux
-    g.lineWidth = 3; g.strokeStyle = "rgba(15,18,50,.8)"; g.strokeText(t, m, (haut + bas) / 2); g.fillStyle = "#fff"; g.fillText(t, m, (haut + bas) / 2);
-    if (!large) { const we = d.getUTCDay() === 0 || d.getUTCDay() === 6; g.font = "700 11px Segoe UI, Roboto, sans-serif"; g.fillStyle = we ? "#ffe08a" : "#cfd5f5";
-                  g.fillText(JC[d.getUTCDay()][0].toUpperCase(), m, 55); }
+    const a = Math.max(0, h), d = tunis(a), xa = xFrise(a, Wp), xb = xFrise(Math.min(HMAX, h + 24), Wp), m = (xa + xb) / 2;
+    const we = d.getUTCDay() === 0 || d.getUTCDay() === 6, nom = JC[d.getUTCDay()].slice(0, 3), num = String(d.getUTCDate());
+    g.font = `800 ${petit ? 13 : 15}` + police; if (g.measureText(num).width > xb - xa) continue;
+    g.fillStyle = we ? "#ffe08a" : "#fff"; g.fillText(num, m, 25);
+    g.font = `600 ${pj < 22 ? 8.5 : petit ? 10 : 11.5}` + police; if (g.measureText(nom).width > xb - xa + 1) continue;
+    g.fillStyle = we ? "#ffe08a" : "#c3caf0"; g.fillText(nom, m, 10.5);
   }
   // maintenant : trait rouge
-  if (CONFIG.maintenant) {
-    const h = (new Date(CONFIG.maintenant).getTime() + performance.now() - RUN.getTime()) / 3600e3;
-    if (h >= 0 && h <= HMAX) { const x = xFrise(h, Wp); g.fillStyle = "#fff"; g.fillRect(x - 2, haut - 5, 4, bas - haut + 10); g.fillStyle = "#e70013"; g.fillRect(x - 1, haut - 5, 2, bas - haut + 10); }
-  }
+  if (now >= 0 && now <= HMAX) { const x = xFrise(now, Wp); g.fillStyle = "#fff"; g.fillRect(x - 2, haut - 1, 4, bas - haut + 6); g.fillStyle = "#e70013"; g.fillRect(x - 1, haut - 1, 2, bas - haut + 6); }
 }
 
 // ---------------------------------------------------------------- fiche du point
@@ -1008,19 +1026,21 @@ function ficheMaree(la, lo, tNow, debutJour) {
 
 // ---------------------------------------------------------------- légende
 function legende() {
+  // chaque nombre est placé exactement sur sa couleur
+  const echelle = (C, grad, nums) => {
+    const E = C.ech, n = E.length - 1, fin = C.reg ? 1 : C.max;
+    const pos = v => { if (!C.reg) return v / fin; const i = Math.max(1, E.findIndex(x => x[0] >= v)); return (i - 1 + (v - E[i - 1][0]) / (E[i][0] - E[i - 1][0])) / n; };
+    document.getElementById(grad).style.background = "linear-gradient(0deg," + E.map(([v, c], i) => `${c} ${(C.reg ? i / n : v / C.max) * 100}%`).join(",") + ")";
+    document.getElementById(nums).innerHTML = C.grad.map(v => `<span style="bottom:clamp(8px, ${(pos(v) * 100).toFixed(1)}%, calc(100% - 8px))">${v}</span>`).join("");
+  };
   document.getElementById("legende").style.display = couche === "vide" ? "none" : "flex";
   const C = COUCHES[couche === "vide" ? "vent" : couche];
-  document.getElementById("legGrad").style.background = "linear-gradient(90deg," +
-    C.ech.map(([v, c], i) => `${c} ${C.reg ? i / (C.ech.length - 1) * 100 : v / C.max * 100}%`).join(",") + ")";
-  document.getElementById("legNums").innerHTML = C.grad.map(v => `<span>${v}</span>`).join("");
+  echelle(C, "legGrad", "legNums");
   document.getElementById("legUnite").textContent = C.unite;
-  document.getElementById("legNums").style.paddingRight = (C.unite.length > 3 ? 70 : 44) + "px";
-  const P = COUCHES.pluie, l2 = document.getElementById("legende2");
-  l2.style.display = pluieOn ? "flex" : "none";
-  document.getElementById("unite2").textContent = pluieOn === 2 ? "mm/h" : "mm/h (terre)";
-  document.getElementById("legGrad2").style.background = "linear-gradient(90deg," +
-    P.ech.map(([v, c], i) => `${c} ${i / (P.ech.length - 1) * 100}%`).join(",") + ")";
-  document.getElementById("legNums2").innerHTML = P.grad.map(v => `<span>${v}</span>`).join("");
+  document.getElementById("legende2").style.display = pluieOn ? "flex" : "none";
+  document.getElementById("legende2").style.left = couche === "vide" ? "8px" : "48px";
+  document.getElementById("unite2").innerHTML = pluieOn === 2 ? "mm/h" : "mm/h<br>terre";
+  echelle(COUCHES.pluie, "legGrad2", "legNums2");
 }
 
 // ---------------------------------------------------------------- rafraîchissement
@@ -1076,7 +1096,12 @@ curseur.addEventListener("input", () => { k = plusProche(+curseur.value); rafrai
 curseur.addEventListener("change", () => { curseur.value = PAS[k]; });
 const suivant = () => { const p = IDX.find(i => i > k); return p === undefined ? IDX[0] : p; };
 document.getElementById("bPas").onclick = () => { pasNav = pasNav === 1 ? 3 : 1; majIdx(); aller(plusProche(PAS[k])); };
+const precedent = () => { const p = IDX.filter(i => i < k); return p.length ? p[p.length - 1] : IDX[0]; };
+document.getElementById("bPrec").onclick = () => aller(precedent());
+document.getElementById("bSuiv").onclick = () => { if (k < IDX[IDX.length - 1]) aller(suivant()); };
 let lecture = null;
+const IC_LECTURE = '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>', IC_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
+document.getElementById("lecture").innerHTML = IC_LECTURE;
 // vitesse de l'animation : temps entre deux images (1× = 1 image par seconde)
 const VITESSES = [["½×", 2000], ["1×", 1000], ["2×", 500], ["4×", 250]];
 let vit = 1;
@@ -1090,8 +1115,8 @@ bVit.onclick = () => {
   if (lecture) lancer();
 };
 document.getElementById("lecture").onclick = e => {
-  if (lecture) { clearInterval(lecture); lecture = null; e.currentTarget.textContent = "▶"; return; }
-  e.currentTarget.textContent = "❚❚";
+  if (lecture) { clearInterval(lecture); lecture = null; e.currentTarget.innerHTML = IC_LECTURE; return; }
+  e.currentTarget.innerHTML = IC_PAUSE;
   lancer();
 };
 const menuC = document.getElementById("menuCouches");
