@@ -88,16 +88,12 @@
   #bPas { flex:0 0 46px; margin:12px 4px 12px 0; border:1.5px solid rgba(255,255,255,.55); border-radius:12px; background:transparent;
           color:#fff; font-size:13px; font-weight:800; }
   #piste { position:relative; flex:1; overflow:hidden; }
-  #jours { position:absolute; inset:0; pointer-events:none; }
-  #jours div { position:absolute; top:0; bottom:0; border-left:1px solid rgba(255,255,255,.18); padding-left:6px; display:flex;
-               flex-direction:column; justify-content:center; color:#e9ecff; white-space:nowrap; overflow:hidden; line-height:1.1; }
-  #jours div small { font-size:12px; color:#aab3e6; }
-  #jours div span { font-size:18px; font-weight:700; }
-  #jours div.actif { background:rgba(255,255,255,.08); }
-  #jours div.etroit { padding-left:0; align-items:center; }
-  #jours div.etroit span { font-size:12px; font-weight:700; }
+  #bande { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   #curseur { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; }
-  #trait { position:absolute; top:0; bottom:0; width:2px; background:#fff; pointer-events:none; box-shadow:0 0 4px rgba(0,0,0,.6); }
+/* heure affichée : curseur bleu foncé à cœur blanc, comme sur le PC (visible sur toutes les couleurs) */
+  #trait { position:absolute; top:3px; height:44px; width:12px; transform:translateX(-50%); border-radius:4px; pointer-events:none;
+           background:linear-gradient(90deg,transparent 4px,#fff 4px 8px,transparent 8px) 0 4px/100% 36px no-repeat, #1b265e;
+           box-shadow:0 0 0 1.5px #fff, 0 1px 5px rgba(0,0,0,.6); }
   #legende2 { position:relative; height:22px; display:none; align-items:center; padding:0 10px; font-size:12px; font-weight:700; }
   #legende2 .grad { position:absolute; inset:0; }
   #legende2 .nums { position:relative; flex:1; display:flex; justify-content:space-between; padding-right:96px; text-shadow:0 0 3px #000; }
@@ -166,7 +162,7 @@
     <button id="lecture">▶</button>
     <button id="bPas">1 h</button>
     <button id="bVit" title="Vitesse de l'animation">1×</button>
-    <div id="piste"><div id="jours"></div><div id="trait"></div><input type="range" id="curseur" min="0" value="0" step="1"></div>
+    <div id="piste"><canvas id="bande"></canvas><div id="trait"></div><input type="range" id="curseur" min="0" value="0" step="1"></div>
   </div>
   <div id="legende2"><div class="grad" id="legGrad2"></div><div class="nums" id="legNums2"></div><div class="unite" id="unite2">mm/h (terre)</div></div>
   <div id="legende"><div class="grad" id="legGrad"></div><div class="nums" id="legNums"></div><div class="unite" id="legUnite"></div></div>
@@ -816,31 +812,87 @@ function majIdx() {
 const plusProche = h => IDX.reduce((a, i) => Math.abs(PAS[i] - h) < Math.abs(PAS[a] - h) ? i : a, IDX[0]);
 function majTemps() {
   const piste = document.getElementById("piste"), Wp = piste.clientWidth;
-  const f = PAS[k] / HMAX, x = piste.getBoundingClientRect().left + f * Wp;
+  const xf = xFrise(PAS[k], Wp), x = piste.getBoundingClientRect().left + xf;
   const d = tunis(PAS[k]), utc = new Date(RUN.getTime() + PAS[k] * 3600e3);
   const bulle = document.getElementById("bulle");
   bulle.innerHTML = `${JC[d.getUTCDay()]} ${d.getUTCDate()} · ${hh(d)}<small>${hh(utc)} UTC</small>`;
   const bw = bulle.offsetWidth; bulle.style.left = Math.max(bw / 2 + 6, Math.min(window.innerWidth - bw / 2 - 6, x)) + "px";
-  document.getElementById("trait").style.left = (f * Wp) + "px";
-  document.querySelectorAll("#jours div").forEach(e => e.classList.toggle("actif", +e.dataset.j === d.getUTCDate()));
+  document.getElementById("trait").style.left = xf + "px";
+  majFrise();
 }
-function construireJours() {
-  const conteneur = document.getElementById("jours"), Wp = document.getElementById("piste").clientWidth;
-  conteneur.innerHTML = ""; const vus = new Set(), debuts = [];
-  // début de chaque jour (minuit heure de Tunisie), position proportionnelle au temps
-  const d0 = tunis(0), h0 = d0.getUTCHours();
-  for (let h = -h0; h <= HMAX; h += 24) { const d = tunis(Math.max(h, 0)); if (!vus.has(d.getUTCDate())) { vus.add(d.getUTCDate()); debuts.push([Math.max(h, 0), d]); } }
-  debuts.forEach(([h, d], n) => {
-    const x0 = h / HMAX * Wp, x1 = n + 1 < debuts.length ? debuts[n + 1][0] / HMAX * Wp : Wp;
-    const e = document.createElement("div"); e.dataset.j = d.getUTCDate();
-    e.style.left = x0 + "px"; e.style.width = (x1 - x0) + "px";
-    const lg = x1 - x0;
-    if (lg < 34) {                         // jour étroit (16 jours à l'écran) : seulement le numéro, un jour sur deux si besoin
-      e.className = "etroit";
-      e.innerHTML = lg >= 17 || n % 2 === 0 ? `<span>${d.getUTCDate()}</span>` : "";
-    } else e.innerHTML = `<small>${lg > 90 ? JOURS[d.getUTCDay()] : JC[d.getUTCDay()]}</small><span>${d.getUTCDate()}</span>`;
-    conteneur.appendChild(e);
+// frise comme sur le PC : bande colorée par la force du vent (couleurs de la carte), jours écrits dedans, graduations dessous
+const FRISE_M = 8;                                     // marge de chaque côté (= demi-largeur du curseur tactile)
+const xFrise = (h, Wp) => FRISE_M + h / HMAX * (Wp - 2 * FRISE_M);
+let friseCle = "", friseMin = null;
+// vent (nœuds) à chaque échéance : au point touché s'il y en a un, sinon le vent typique (médiane) de la mer visible
+function ventsFrise() {
+  const u = champs.UGRD, w = champs.VGRD; if (!u || !w) return null;
+  if (repere) {
+    const t = PAS.map((h, n) => { const a = interp("UGRD", n, repere[0], repere[1]), b = interp("VGRD", n, repere[0], repere[1]);
+                                  return a === null || b === null ? null : Math.hypot(a, b) * KT; });
+    if (t.some(v => v !== null)) return t;
+  }
+  const g = u.g, [laH, loG] = geo(0, 0), [laB, loD] = geo(W, H); let pts = [];
+  for (let j = 0; j < g.nj; j++) { const la = g.lat1 + j * g.dlat; if (la < laB || la > laH) continue;
+    for (let i = 0; i < g.ni; i++) { const lo = g.lon1 + i * g.dlon; if (lo >= loG && lo <= loD && estMer(la, lo)) pts.push(j * g.ni + i); } }
+  if (pts.length > 200) { const p = pts.length / 200; pts = Array.from({ length: 200 }, (x, i) => pts[Math.floor(i * p)]); }
+  const n = g.ni * g.nj;
+  return PAS.map((h, e) => {
+    const v = []; for (const q of pts) { const a = u.d[e * n + q], b = w.d[e * n + q]; if (a !== ABSENT && b !== ABSENT) v.push(Math.hypot(a / u.f, b / w.f) * KT); }
+    return v.length ? v.sort((a, b) => a - b)[v.length >> 1] : null;
   });
+}
+// redessinée seulement si le point, la zone ou la largeur changent ; pendant un déplacement : une fois le doigt arrêté
+function majFrise(tout) {
+  const Wp = document.getElementById("piste").clientWidth;
+  const cle = (repere ? "p" + repere.map(v => v.toFixed(2)) : "z" + [vue.lat, vue.lon, vue.z].map(v => v.toFixed(1))) + "|" + Wp + "|" + H;
+  if (cle === friseCle && !tout) return;
+  clearTimeout(friseMin);
+  if (friseCle && !tout) { friseMin = setTimeout(() => majFrise(true), 150); return; }
+  friseCle = cle; dessinerFrise(Wp, ventsFrise());
+}
+function dessinerFrise(Wp, vents) {
+  const c = document.getElementById("bande"), Hp = c.clientHeight || 64, r = window.devicePixelRatio || 1;
+  c.width = Math.round(Wp * r); c.height = Math.round(Hp * r);
+  const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
+  const haut = 8, bas = 41, x0 = FRISE_M, x1 = Wp - FRISE_M, V = COUCHES.vent, nb = V.table.length / 3;
+  if (x1 - x0 < 20) return;
+  // couleurs : dégradé continu entre deux prévisions
+  let e = 0;
+  for (let x = x0; x < x1; x++) {
+    const h = (x - x0) / (x1 - x0) * HMAX; while (e < PAS.length - 2 && PAS[e + 1] <= h) e++;
+    const a = vents && vents[e], b = vents && vents[Math.min(e + 1, PAS.length - 1)];
+    const v = a == null ? b : b == null ? a : a + (b - a) * Math.min(1, Math.max(0, (h - PAS[e]) / Math.max(1, PAS[Math.min(e + 1, PAS.length - 1)] - PAS[e])));
+    const q = v == null ? -1 : Math.min(nb - 1, Math.round(v / V.max * (nb - 1))) * 3;
+    g.fillStyle = q < 0 ? "#39407a" : `rgb(${V.table[q]},${V.table[q + 1]},${V.table[q + 2]})`;
+    g.fillRect(x, haut, 1.5, bas - haut);
+  }
+  g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.strokeRect(x0 - .5, haut - .5, x1 - x0 + 1, bas - haut + 1);
+  // graduations : minuit (grand trait), puis toutes les 6 h ou 12 h selon la place ; heures écrites si possible
+  const pj = (x1 - x0) / HMAX * 24, h0 = tunis(0).getUTCHours(), pasG = pj >= 22 ? 6 : 12, pasH = pj >= 130 ? 6 : pj >= 64 ? 12 : 0;
+  g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  for (let h = -h0; h <= HMAX; h += pasG) {
+    if (h < 0) continue;
+    const x = xFrise(h, Wp), hl = (h + h0) % 24;
+    if (hl === 0) { g.fillStyle = "#fff"; g.fillRect(x - .75, haut, 1.5, bas - haut + 8); }
+    else { g.fillStyle = "rgba(255,255,255,.75)"; g.fillRect(x - .5, bas + 1, 1, hl === 12 ? 5 : 3); }
+    if (pasH && hl && hl % pasH === 0 && x < x1 - 8) { g.font = "600 11px Segoe UI, Roboto, sans-serif"; g.fillStyle = "#cfd5f5"; g.fillText(String(hl).padStart(2, "0") + "h", x, 55); }
+  }
+  // jours : « ven. 1 » dans la bande, ou le numéro dans la bande et l'initiale dessous si la place manque
+  for (let h = -h0; h < HMAX; h += 24) {
+    const a = xFrise(Math.max(0, h), Wp), b = xFrise(Math.min(HMAX, h + 24), Wp), l = b - a, d = tunis(Math.max(0, h)), m = (a + b) / 2;
+    const large = l >= 50, t = large ? `${JC[d.getUTCDay()]} ${d.getUTCDate()}` : String(d.getUTCDate());
+    g.font = `800 ${large ? 15 : l >= 20 ? 13 : 11}px Segoe UI, Roboto, sans-serif`;
+    if (g.measureText(t).width > l + 3 || (pj < 15 && d.getUTCDate() > 9 && d.getUTCDate() % 2)) continue;   // petit écran : un numéro sur deux
+    g.lineWidth = 3; g.strokeStyle = "rgba(15,18,50,.8)"; g.strokeText(t, m, (haut + bas) / 2); g.fillStyle = "#fff"; g.fillText(t, m, (haut + bas) / 2);
+    if (!large) { const we = d.getUTCDay() === 0 || d.getUTCDay() === 6; g.font = "700 11px Segoe UI, Roboto, sans-serif"; g.fillStyle = we ? "#ffe08a" : "#cfd5f5";
+                  g.fillText(JC[d.getUTCDay()][0].toUpperCase(), m, 55); }
+  }
+  // maintenant : trait rouge
+  if (CONFIG.maintenant) {
+    const h = (new Date(CONFIG.maintenant).getTime() + performance.now() - RUN.getTime()) / 3600e3;
+    if (h >= 0 && h <= HMAX) { const x = xFrise(h, Wp); g.fillStyle = "#fff"; g.fillRect(x - 2, haut - 5, 4, bas - haut + 10); g.fillStyle = "#e70013"; g.fillRect(x - 1, haut - 5, 2, bas - haut + 10); }
+  }
 }
 
 // ---------------------------------------------------------------- fiche du point
@@ -1236,7 +1288,7 @@ if (etatRepris && Date.now() - etatRepris.quand < 10 * 60e3) {
   k = best;
 } else etatRepris = null;
 majIdx(); curseur.value = PAS[k];
-function demarrer() { dimensionner(); construireJours(); majPastille(); legende(); rafraichir(); }
+function demarrer() { dimensionner(); majFrise(true); majPastille(); legende(); rafraichir(); }
 demarrer();
 if (etatRepris) {
   if (champs.PRATE && etatRepris.pluieOn) pluieOn = etatRepris.pluieOn === 2 ? 2 : 1;
