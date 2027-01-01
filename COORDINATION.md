@@ -11,7 +11,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 | Quoi | Où | Version |
 |---|---|---|
-| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202701011105** (01/01 11:05) — téléphone : barre des boutons au-dessus de la frise, échelle de couleurs verticale à gauche ; avant : 202701011048 — frise du temps colorée et graduée ; avant : 202612311500 — textes des sources (ECMWF) ; 202612261850 — textes des dates, « Ref » XyGrib ; réactivation à distance, blocage appliqué programme ouvert |
+| Code en ligne (tous les PC et téléphones) | branche `main`, dossier `appli/` → release `appli` | **202701011855** (01/01 18:55) — téléphone : fiche du point à côté de l'échelle ; avant : 202701011105 — barre des boutons au-dessus de la frise, échelle de couleurs verticale à gauche ; avant : 202701011048 — frise du temps colorée et graduée ; avant : 202612311500 — textes des sources (ECMWF) ; 202612261850 — textes des dates, « Ref » XyGrib ; réactivation à distance, blocage appliqué programme ouvert |
 | Carte intégrée au programme PC (« ACIS MétéoNav ») | branche `carte-acis-pc` (conversation du Dell), commit `74b13e1` | 202611300800 — **PUBLIÉE le 30/11** (`4eb0162`) ; même version dans les kits FLASH du Dell (refaits le 30/11) |
 | `serveur.py` du téléphone | `appli/en_attente/` (pas dans le paquet en ligne) | version avec jeton restée sur le HP |
 
@@ -44,6 +44,7 @@ Aucun secret ici (dépôt public) : pas de clé, mot de passe, token, code d'act
 
 ## Journal (le plus récent en haut)
 
+- **01/01 18:58 — chat claude.ai** : accord de l'utilisateur (« oui ») — PUBLIÉ 202701011855, `appli/carte.html` seulement : la fiche du point touché s'affiche à côté de l'échelle verticale au lieu de la couvrir. Programme PC inchangé.
 - **01/01 18:55 — chat claude.ai** : branche **`play-nos-applications`** (PAS publiée chez les clients) : rubrique « Nos applications » (`android_play/applications_play.py`, 4 programmes « Bientôt », sans prix), 6 nouvelles captures dans `docs/play/`, et correction `appli/carte.html` (fiche du point à côté de l'échelle verticale, VERSION 202701011855). Testé : préparation sur projet factice + Chrome, 0 erreur ; PAS sur un vrai téléphone. Sur le PC ACIS, dossier `PLAY` : `FABRIQUER_PLAY.bat` (prend cette branche) et `images_2027`. Reste : fabriquer et signer, test fermé, production, images à déposer par l'utilisateur, puis fusionner dans `main` avec son accord (met à jour tous les APK).
 - **01/01 18:45 — chat claude.ai** : demande de l'utilisateur (« fais le nécessaire ») — site **ACIS Marine** : une image pour chacun des 4 programmes (Calcul Maritime, Atelier mécanique, Gestion de traite, Gestion commerciale), vrais écrans avec des données inventées, agrandissables. Aucun prix. Appli Play et fiche Play inchangées.
 - **01/01 18:33 — chat claude.ai** : ✅ version Play **1.2027.1011706 PUBLIQUE** (page Play Store Tunisie vérifiée sans compte : Nouveautés = nouvelle barre, description avec ECMWF). Rien en attente chez Google. Reste (pas urgent) : captures de la fiche à refaire, elles montrent l'ancienne barre.
