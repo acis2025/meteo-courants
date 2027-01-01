@@ -48,7 +48,7 @@ Textes complets FR / AR / EN, icône 512, bannières 1024 × 500, cadres des cap
   Météo Marine Tunisie affiche sur une carte les prévisions marines pour toutes les côtes tunisiennes et la
   haute mer, jusqu'à l'Italie et Malte.
 
-  • Vent et rafales (ICON-EU les premiers jours, puis GFS), en nœuds, avec barbules et couleurs par force
+  • Vent et rafales (combinaison des modèles ICON-EU, ECMWF et GFS), en nœuds, avec barbules et couleurs par force
   • Vagues : hauteur, période et direction
   • Courants de surface et marée (Copernicus Marine Service)
   • Pluie et nuages
@@ -58,6 +58,7 @@ Textes complets FR / AR / EN, icône 512, bannières 1024 × 500, cadres des cap
   • Positions AIS des navires
 
   L'application fonctionne avec un code d'activation fourni par A.C.I.S Marine.
+  Sources : DWD (ICON-EU), ECMWF (données ouvertes, licence CC BY 4.0, modifiées), NOAA (GFS), E.U. Copernicus Marine Service.
   Les prévisions sont données à titre indicatif et ne remplacent pas les bulletins officiels.
 - **Catégorie** : Météo · **Coordonnées** : e-mail du compte, téléphone +216 22 633 254
 - **Icône** 512 × 512 px, **image de présentation** 1024 × 500 px, **au moins 2 captures** du téléphone.
