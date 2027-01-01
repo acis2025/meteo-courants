@@ -906,7 +906,7 @@ function dessinerFrise(Wp, vents) {
     const we = d.getUTCDay() === 0 || d.getUTCDay() === 6, nom = JC[d.getUTCDay()].slice(0, 3), num = String(d.getUTCDate());
     g.font = `800 ${petit ? 13 : 15}` + police; if (g.measureText(num).width > xb - xa) continue;
     g.fillStyle = we ? "#ffe08a" : "#fff"; g.fillText(num, m, 25);
-    g.font = `600 ${petit ? 10 : 11.5}` + police; if (g.measureText(nom).width > xb - xa + 1) continue;
+    g.font = `600 ${pj < 22 ? 8.5 : petit ? 10 : 11.5}` + police; if (g.measureText(nom).width > xb - xa + 1) continue;
     g.fillStyle = we ? "#ffe08a" : "#c3caf0"; g.fillText(nom, m, 10.5);
   }
   // maintenant : trait rouge
