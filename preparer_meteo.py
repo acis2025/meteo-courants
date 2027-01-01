@@ -2,6 +2,7 @@
 Robot météo — A.C.I.S Marine / Météo Marine Tunisie.
 Depuis le 11/12/2026 : vent et rafales des 5 premiers jours = ICON-EU (DWD, voir preparer_icon.py), GFS au-delà.
 Depuis le 31/12/2026 : vent = moyenne de ce vent et de celui d'ECMWF, rafale la plus forte des deux (voir preparer_ecmwf.py).
+Depuis le 01/01/2027 : vent corrigé à moins de 10 km des côtes tunisiennes, trop faible avant (voir corriger_cotes.py).
 Vérifie toutes les heures si NOAA a publié un nouveau run GFS (toutes les 6 h) et le prend aussitôt, télécharge chez NOAA vent + rafales + vagues sur la zone Tunisie
 (16 jours, pas 1 h pendant 5 jours puis 3 h) et publie deux fichiers :
   Tunisie_1h.grb2 : complet (1 h puis 3 h)
@@ -125,6 +126,15 @@ def main():
         open(f1, "wb").write(avec)
     except Exception as e:                           # noqa: BLE001  ECMWF absent ou en panne : vent ICON-EU puis GFS
         print("ECMWF non utilisé, vent inchangé :", e)
+    try:                                             # près des côtes : vent trop faible corrigé (01/01/2027)
+        import corriger_cotes
+        vent_sans = open(f1, "rb").read()
+        avec = corriger_cotes.corriger(vent_sans)
+        if len(grib2.lire_octets(avec)) != len(grib2.lire_octets(vent_sans)):
+            raise RuntimeError("nombre de champs différent")
+        open(f1, "wb").write(avec)
+    except Exception as e:                           # noqa: BLE001  correction impossible : vent sans correction
+        print("Vent près des côtes non corrigé :", e)
     f2 = tel.telecharger(vagues, os.path.join(dossier, "vagues.grb2"), run=run)
     complet = os.path.join(dossier, "Tunisie_1h.grb2")
     gd.fusionner([f1, f2], complet)

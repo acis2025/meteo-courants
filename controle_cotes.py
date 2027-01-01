@@ -19,8 +19,12 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 SUIVI = os.path.join(ICI, "suivi")
 
 
-def garder(brut, run):
+def garder(brut):
     z = np.load(brut)
+    run = str(z["run"])
+    if os.path.exists(os.path.join(SUIVI, f"run_{run}.npz")):
+        print("Run", run, "déjà rangé")
+        return
     la, lo, h = z["la"], z["lo"], z["heures"]
     p = (np.round((la - 33.03125) / .0625).astype(int) % 2 == 0) & (np.round((lo - 8.28125) / .0625).astype(int) % 2 == 0)
     t = h <= 48
@@ -49,7 +53,8 @@ def satellites(la, lo, debut, fin, R):
         i, n0 = min(l)[1], len(obs)
         try:
             ds = cm.open_dataset(dataset_id=i, minimum_longitude=7.5, maximum_longitude=12.8, minimum_latitude=32.3,
-                                 maximum_latitude=38.4, start_datetime=debut, end_datetime=fin).load()
+                                 maximum_latitude=38.4)
+            ds = ds.sel(time=slice(np.datetime64(debut), np.datetime64(fin))).load()
             u, v, tm = ds["eastward_wind"].values, ds["northward_wind"].values, ds["measurement_time"].values
             a, b = ds["latitude"].values, ds["longitude"].values
         except Exception as e:                          # noqa: BLE001
@@ -111,4 +116,4 @@ def mesurer():
 
 
 if __name__ == "__main__":
-    garder(sys.argv[2], sys.argv[3]) if sys.argv[1] == "garder" else mesurer()
+    garder(sys.argv[2]) if sys.argv[1] == "garder" else mesurer()

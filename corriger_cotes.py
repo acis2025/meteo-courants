@@ -1,5 +1,5 @@
 """
-Vent près des côtes tunisiennes — A.C.I.S Marine / Météo Marine Tunisie (ESSAI du 01/01/2027, rien chez les clients).
+Vent près des côtes tunisiennes — A.C.I.S Marine / Météo Marine Tunisie (01/01/2027, accord de l'utilisateur).
 
 Problème : la grille du fichier client (0,25°, 25 km) mélange la terre et la mer ; près de la côte le vent
 annoncé est trop faible (3 nœuds en moyenne, mesuré avec le vent satellite).
@@ -121,7 +121,7 @@ def corriger(octets: bytes, log=print) -> bytes:
                                              [float(x) for x in val], decimales=2, centre=98, niveau=niv, hauteur=haut)
     log(f"Côtes : {len(noeuds)} nœuds recalculés sur {c0.ni * c0.nj}, {len(neufs)} champs")
     if os.environ.get("CONTROLE"):
-        np.savez_compressed(os.environ["CONTROLE"], c=np.array(controle, "f4"), la=la, lo=lo, dist=dist, heures=heures)
+        np.savez_compressed(os.environ["CONTROLE"], c=np.array(controle, "f4"), la=la, lo=lo, dist=dist, heures=heures, run=f"{ref:%Y%m%d%H}")
     return pi.remplacer_vent(octets, neufs)
 
 

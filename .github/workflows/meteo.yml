@@ -26,6 +26,7 @@ jobs:
       - name: Telecharger vent + vagues (NOAA) si nouveau run
         env:
           GH_TOKEN: ${{ github.token }}
+          CONTROLE: controle_cotes.npz
         run: |
           gh release download meteo -p run.txt -O run_publie.txt 2>/dev/null || true
           python preparer_meteo.py .
@@ -37,3 +38,8 @@ jobs:
           gh release view meteo >/dev/null 2>&1 || gh release create meteo --title "Meteo Tunisie" --notes "Vent + vagues NOAA (zone Tunisie), nouveau run publie des sa sortie."
           if [ -f Ciel_1h.grb2 ] && [ -f Ciel_3h.grb2 ]; then gh release upload meteo Ciel_1h.grb2 Ciel_3h.grb2 --clobber; fi
           gh release upload meteo Tunisie_1h.grb2 Tunisie_3h.grb2 run.txt --clobber
+      - name: Garder de quoi controler le vent pres des cotes (aucun effet sur les clients)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: if [ -f controle_cotes.npz ] && [ ! -f rien_a_faire ]; then gh release upload verif controle_cotes.npz --clobber; fi
