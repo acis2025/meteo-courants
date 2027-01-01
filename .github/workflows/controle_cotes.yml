@@ -1,0 +1,60 @@
+# CONTROLE du vent corrige pres des cotes, du 02/01 au 09/01/2027 (accord de l'utilisateur, 01/01/2027).
+# N'ecrit que dans la branche essai-vent-cotes (dossier suivi/) : aucune release, aucun effet sur les clients.
+# S'arrete tout seul apres le 09/01/2027 : ce fichier pourra alors etre supprime.
+name: Controle vent cotes
+
+on:
+  schedule:
+    - cron: "10 7,19 * * *"
+  push:
+    branches: [essai-vent-cotes]
+    paths: [controle_cotes.py, corriger_cotes.py, .github/workflows/controle_cotes.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: controle-cotes
+  cancel-in-progress: false
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - id: date
+        run: if [ "$(date -u +%Y%m%d)" -le 20270109 ]; then echo "ok=oui" >> "$GITHUB_OUTPUT"; else echo "Semaine de controle terminee"; fi
+      - if: steps.date.outputs.ok
+        uses: actions/checkout@v4
+        with:
+          ref: essai-vent-cotes
+      - if: steps.date.outputs.ok
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: steps.date.outputs.ok
+        run: pip install certifi eccodes numpy copernicusmarine
+      - if: steps.date.outputs.ok
+        name: Ranger le run (actuel et corrige)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/c
+          gh release download meteo -p Tunisie_1h.grb2 -p run.txt -D /tmp/c
+          RUN=$(cat /tmp/c/run.txt)
+          if [ -f "suivi/run_$RUN.npz" ]; then echo "Run $RUN deja range"; exit 0; fi
+          CONTROLE=/tmp/c/controle.npz python corriger_cotes.py /tmp/c/Tunisie_1h.grb2 /tmp/c/corrige.grb2
+          python controle_cotes.py garder /tmp/c/controle.npz "$RUN"
+      - if: steps.date.outputs.ok
+        name: Comparer au vent mesure par satellite
+        continue-on-error: true
+        env:
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+        run: python controle_cotes.py mesurer
+      - if: steps.date.outputs.ok
+        run: |
+          git config user.name robot-essai; git config user.email robot@users.noreply.github.com
+          git add suivi; git diff --cached --quiet && exit 0
+          git commit -m "Controle cotes $(date -u +%d/%m\ %Hh) [skip ci]"; git push origin HEAD:essai-vent-cotes
