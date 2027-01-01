@@ -110,6 +110,16 @@ def main() -> None:
     open(page, "w", encoding="utf-8").write(html)
     print("Bouton Assistance installé :", assistance_play.URL_ASSISTANCE)
 
+    # 2 bis c) rubrique « Nos applications » dans le menu de la carte (autres programmes A.C.I.S, sans prix)
+    import applications_play
+    page = os.path.join(MOTEUR, "carte", "carte.html")
+    try:
+        html = applications_play.modifier_carte(open(page, encoding="utf-8").read())
+    except (ValueError, OSError) as e:
+        erreur(f"carte.html : {e} (rubrique Nos applications)")
+    open(page, "w", encoding="utf-8").write(html)
+    print("Rubrique « Nos applications » installée :", len(applications_play.APPLICATIONS), "programmes")
+
     # 2 ter) aucun numéro d'agence dans l'appli Play (décision du 21/11 : les contacts restent sur la page
     #        de téléchargement et la pub) — à refaire ici car carte.html et parametres.html viennent d'appli/
     for rel in ("moteur/carte/carte.html", "parametres.html"):

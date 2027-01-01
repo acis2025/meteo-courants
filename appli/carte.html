@@ -965,7 +965,9 @@ function majFiche() {
   // place la fiche à l'opposé du point touché pour ne pas le cacher
   const [x, y] = xy(la, lo);
   f.style.top = (y < H / 2 ? Math.min(H - f.offsetHeight - 10, y + 22) : Math.max(76, y - f.offsetHeight - 22)) + "px";
-  if (x > W / 2) { f.style.left = "12px"; f.style.right = "auto"; } else { f.style.right = "12px"; f.style.left = "auto"; }
+  if (x > W / 2) {   // à gauche, mais à côté des échelles de couleurs
+    const g = 8 + ((couche === "vide" ? 0 : 1) + (pluieOn ? 1 : 0)) * 40;
+    f.style.left = Math.max(8, Math.min(g, W - 12 - f.offsetWidth)) + "px"; f.style.right = "auto"; } else { f.style.right = "12px"; f.style.left = "auto"; }
 }
 
 const hm = t => t === null || t === undefined ? "—" : (d => String(d.getUTCHours()).padStart(2, "0") + ":" +
