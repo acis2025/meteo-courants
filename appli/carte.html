@@ -93,22 +93,22 @@
   #bulle small { display:block; font-size:11.5px; color:#aab3e6; font-weight:600; }
   @media (max-width:345px) { #commandes { gap:4px; padding:0 5px; } #bulle { font-size:14px; } #commandes #bPas, #commandes #bVit, #bPrec, #bSuiv { width:34px; } #commandes #lecture { width:40px; } #bulle small { font-size:10px; } }
   /* frise des jours : toute la largeur */
-  #piste { position:relative; height:62px; overflow:hidden; border-top:1px solid rgba(255,255,255,.1); }
+  #piste { position:relative; height:76px; overflow:hidden; border-top:1px solid rgba(255,255,255,.1); }
   #bande { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-  #jourSel { position:absolute; top:3px; height:17px; border-radius:6px; background:#2f6bff; }
+  #jourSel { position:absolute; top:2px; height:31px; border-radius:6px; background:#2f6bff; }
   #curseur { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; }
   /* heure affichée : trait blanc avec une poignée ronde en bas */
-  #trait { position:absolute; top:21px; height:30px; width:3px; margin-left:-1.5px; background:#fff; pointer-events:none;
+  #trait { position:absolute; top:35px; height:30px; width:3px; margin-left:-1.5px; background:#fff; pointer-events:none;
            box-shadow:0 0 0 1px rgba(15,18,50,.75); }
   #trait::after { content:""; position:absolute; left:50%; bottom:-7px; width:14px; height:14px; margin-left:-7px; border-radius:50%;
                   background:#fff; box-shadow:0 0 0 1.5px #161c44, 0 1px 4px rgba(0,0,0,.6); }
   @media (orientation:landscape) and (max-height:520px) {   /* téléphone couché : tout sur une ligne */
     #frise { flex-direction:row; }
-    #commandes { flex:0 0 372px; height:62px; }
+    #commandes { flex:0 0 372px; height:76px; }
     #piste { flex:1; border-top:none; border-left:1px solid rgba(255,255,255,.1); }
   }
   /* échelles de couleurs : debout à gauche de la carte, le plus fort en haut (pluie : à côté) */
-  .echelle { position:fixed; left:8px; bottom:126px; width:34px; height:min(400px, calc(100vh - 262px)); z-index:3; display:none; flex-direction:column;
+  .echelle { position:fixed; left:8px; bottom:140px; width:34px; height:min(400px, calc(100vh - 276px)); z-index:3; display:none; flex-direction:column;
              pointer-events:none; border-radius:10px; overflow:hidden; background:#161c44; box-shadow:0 2px 8px rgba(0,0,0,.45);
              font-size:13px; font-weight:800; text-align:center; }
   #legende2 { left:48px; }
@@ -117,7 +117,7 @@
   .echelle .grad, .echelle .nums { position:absolute; inset:0; }
   .echelle .nums { text-shadow:0 0 3px #000, 0 1px 2px #000, 0 0 2px #000; }
   .echelle .nums span { position:absolute; left:0; right:0; line-height:16px; transform:translateY(50%); }
-  @media (orientation:landscape) and (max-height:520px) { .echelle { bottom:72px; height:calc(100vh - 200px); font-size:11px; } .echelle .nums span { line-height:11px; } }
+  @media (orientation:landscape) and (max-height:520px) { .echelle { bottom:86px; height:calc(100vh - 214px); font-size:11px; } .echelle .nums span { line-height:11px; } }
   /* menu */
   #menu { position:fixed; inset:0; z-index:9; background:rgba(8,10,30,.55); display:none; }
   #menu .panneau { position:absolute; left:0; top:0; bottom:0; width:min(86vw,340px); background:#fff; color:#1d2433; padding:18px 16px;
@@ -874,7 +874,7 @@ function dessinerFrise(Wp, vents) {
   const c = document.getElementById("bande"), Hp = c.clientHeight || 64, r = window.devicePixelRatio || 1;
   c.width = Math.round(Wp * r); c.height = Math.round(Hp * r);
   const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
-  const haut = 22, bas = 51, x0 = FRISE_M, x1 = Wp - FRISE_M, V = COUCHES.vent, nb = V.table.length / 3;
+  const haut = 36, bas = 65, x0 = FRISE_M, x1 = Wp - FRISE_M, V = COUCHES.vent, nb = V.table.length / 3;
   if (x1 - x0 < 20) return;
   const police = "px Segoe UI, Roboto, sans-serif";
   g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x0, haut, x1 - x0, bas - haut);
@@ -898,15 +898,16 @@ function dessinerFrise(Wp, vents) {
     if (hl === 0) { g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(x - .5, 4, 1, bas - 4); }
     else { g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(x - .5, bas, 1, hl === 12 ? 5 : 3); }
   }
-  // jours : « ven. 1 », sinon « V 1 », sinon « 1 » — la même écriture pour tous
-  g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 12" + police;
-  const formes = [d => `${JC[d.getUTCDay()]} ${d.getUTCDate()}`, d => `${JC[d.getUTCDay()][0].toUpperCase()} ${d.getUTCDate()}`, d => String(d.getUTCDate())];
-  const jours = []; for (let h = -h0; h < HMAX; h += 24) jours.push([Math.max(0, h), Math.min(HMAX, h + 24)]);
-  const forme = formes.find(f => jours.every(([a]) => g.measureText(f(tunis(a))).width <= pj - 3)) || formes[2];
-  for (const [a, b] of jours) {
-    const d = tunis(a), t = forme(d), xa = xFrise(a, Wp), xb = xFrise(b, Wp), we = d.getUTCDay() === 0 || d.getUTCDay() === 6;
-    const u = [t, formes[1](d), formes[2](d)].find(u => g.measureText(u).width <= xb - xa - 2); if (!u) continue;
-    g.fillStyle = we ? "#ffe08a" : "#fff"; g.fillText(u, (xa + xb) / 2, 12);
+  // jours : le nom en petit (« lun »), le numéro en gras dessous
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const petit = pj < 26;
+  for (let h = -h0; h < HMAX; h += 24) {
+    const a = Math.max(0, h), d = tunis(a), xa = xFrise(a, Wp), xb = xFrise(Math.min(HMAX, h + 24), Wp), m = (xa + xb) / 2;
+    const we = d.getUTCDay() === 0 || d.getUTCDay() === 6, nom = JC[d.getUTCDay()].slice(0, 3), num = String(d.getUTCDate());
+    g.font = `800 ${petit ? 13 : 15}` + police; if (g.measureText(num).width > xb - xa) continue;
+    g.fillStyle = we ? "#ffe08a" : "#fff"; g.fillText(num, m, 25);
+    g.font = `600 ${petit ? 10 : 11.5}` + police; if (g.measureText(nom).width > xb - xa + 1) continue;
+    g.fillStyle = we ? "#ffe08a" : "#c3caf0"; g.fillText(nom, m, 10.5);
   }
   // maintenant : trait rouge
   if (now >= 0 && now <= HMAX) { const x = xFrise(now, Wp); g.fillStyle = "#fff"; g.fillRect(x - 2, haut - 1, 4, bas - haut + 6); g.fillStyle = "#e70013"; g.fillRect(x - 1, haut - 1, 2, bas - haut + 6); }
