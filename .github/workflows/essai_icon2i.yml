@@ -1,9 +1,7 @@
 # ESSAI seulement (branche essai-icon2i). Ne publie aucune release : aucun effet sur les clients.
 name: Essai ICON-2I
 on:
-  push:
-    branches: [essai-icon2i]
-    paths: ["essai_icon2i/*.py", ".github/workflows/essai_icon2i.yml"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
