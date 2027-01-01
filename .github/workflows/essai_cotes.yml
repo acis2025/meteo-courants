@@ -1,0 +1,27 @@
+name: Essai vent pres des cotes
+on:
+  push:
+    branches: [essai-vent-cotes]
+    paths: [corriger_cotes.py, .github/workflows/essai_cotes.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: essai-vent-cotes}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install certifi eccodes numpy
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p essai
+          gh release download meteo -p Tunisie_1h.grb2 -p run.txt -D essai --clobber
+          mv essai/Tunisie_1h.grb2 essai/avant.grb2
+          python corriger_cotes.py essai/avant.grb2 essai/apres.grb2 2>&1 | tee essai/journal.txt
+          git config user.name robot && git config user.email robot@users.noreply.github.com
+          git add essai && git commit -m "Essai cotes : fichier avant / apres" && git push
