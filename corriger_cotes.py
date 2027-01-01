@@ -89,7 +89,7 @@ def corriger(octets: bytes, log=print) -> bytes:
     S = np.linalg.solve(ML.T @ ML + RAPPEL * np.eye(len(noeuds)), ML.T)
     w = np.clip((FIN - dist) / (FIN - PLEIN), 0, 1)
     ic, ec = _icon(ref, la, lo, heures), _ecmwf(ref, la, lo, heures)
-    neufs = {}
+    neufs, controle = {}, []
     for h in heures:
         u, v = (np.array(V[(n, h)].valeurs, float) for n in ("UGRD", "VGRD"))
         cu, cv = M @ u, M @ v
@@ -104,6 +104,7 @@ def corriger(octets: bytes, log=print) -> bytes:
         u[noeuds] += t * (S @ (w * (mu / s * fort - cu)))
         v[noeuds] += t * (S @ (w * (mv / s * fort - cv)))
         f = np.hypot(u, v)
+        controle.append((np.hypot(cu, cv), fi, fe, np.hypot(M @ u, M @ v)))
         if not np.isfinite(f).all() or f.max() > 60:
             raise RuntimeError(f"vent anormal à +{h} h")
         sortie = [(2, u, 103, 10), (3, v, 103, 10)]
@@ -113,6 +114,8 @@ def corriger(octets: bytes, log=print) -> bytes:
             neufs[(float(h), num)] = message(0, 2, num, ref, h * 60, c0.lat1, c0.lon1, c0.dlat, c0.dlon, c0.ni, c0.nj,
                                              [float(x) for x in val], decimales=2, centre=98, niveau=niv, hauteur=haut)
     log(f"Côtes : {len(noeuds)} nœuds recalculés sur {c0.ni * c0.nj}, {len(neufs)} champs")
+    if os.environ.get("CONTROLE"):
+        np.savez_compressed(os.environ["CONTROLE"], c=np.array(controle, "f4"), la=la, lo=lo, dist=dist, heures=heures)
     return pi.remplacer_vent(octets, neufs)
 
 
