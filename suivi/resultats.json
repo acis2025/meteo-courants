@@ -1,13 +1,13 @@
 {
- "runs": 2,
- "fait_le": "2027-01-02 00:42 UTC",
+ "runs": 3,
+ "fait_le": "2027-01-02 14:24 UTC",
  "satellites": {
   "cmems_obs-wind_glo_phy_nrt_l3-fy3e-windrad-asc-0.25deg_P1D-i": {
-   "dernier_jour_en_ligne": "2026-12-30",
+   "dernier_jour_en_ligne": "2026-12-31",
    "mesures": 14
   },
   "cmems_obs-wind_glo_phy_nrt_l3-fy3e-windrad-des-0.25deg_P1D-i": {
-   "dernier_jour_en_ligne": "2026-12-30",
+   "dernier_jour_en_ligne": "2026-12-31",
    "mesures": 0
   },
   "cmems_obs-wind_glo_phy_nrt_l3-hy2b-hscat-asc-0.25deg_P1D-i": {
@@ -35,19 +35,19 @@
    "mesures": 0
   },
   "cmems_obs-wind_glo_phy_nrt_l3-metopb-ascat-asc-0.125deg_P1D-i": {
-   "dernier_jour_en_ligne": "2026-12-31",
-   "mesures": 274
+   "dernier_jour_en_ligne": "2027-01-01",
+   "mesures": 526
   },
   "cmems_obs-wind_glo_phy_nrt_l3-metopb-ascat-des-0.125deg_P1D-i": {
-   "dernier_jour_en_ligne": "2026-12-31",
-   "mesures": 265
+   "dernier_jour_en_ligne": "2027-01-01",
+   "mesures": 304
   },
   "cmems_obs-wind_glo_phy_nrt_l3-metopc-ascat-asc-0.125deg_P1D-i": {
-   "dernier_jour_en_ligne": "2026-12-31",
+   "dernier_jour_en_ligne": "2027-01-01",
    "mesures": 288
   },
   "cmems_obs-wind_glo_phy_nrt_l3-metopc-ascat-des-0.125deg_P1D-i": {
-   "dernier_jour_en_ligne": "2026-12-31",
+   "dernier_jour_en_ligne": "2027-01-01",
    "mesures": 359
   },
   "cmems_obs-wind_glo_phy_nrt_l3-oceansat3-oscat-asc-0.25deg_P1D-i": {
@@ -67,6 +67,6 @@
    "mesures": 0
   }
  },
- "mesures_lues": 1554,
+ "mesures_lues": 1845,
  "comparaisons": 0
 }
