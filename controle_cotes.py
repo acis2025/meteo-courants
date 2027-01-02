@@ -117,3 +117,4 @@ def mesurer():
 
 if __name__ == "__main__":
     garder(sys.argv[2]) if sys.argv[1] == "garder" else mesurer()
+# controle lance le 02/01/2027 00:30 UTC
