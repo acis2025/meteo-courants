@@ -4,6 +4,7 @@ Semaine de contrôle du vent près des côtes (branche essai-vent-cotes, RIEN ch
   mesurer : compare les runs rangés au vent mesuré par satellite (Copernicus Marine, lecture seule) -> suivi/resultats.json
 Le vent jugé est celui de la veille : le run le plus récent qui a au moins 12 h d'avance sur la mesure.
 """
+import concurrent.futures as cf
 import datetime as dt
 import glob
 import json
@@ -48,18 +49,21 @@ def satellites(la, lo, debut, fin, R):
         g = re.search(r"l3-(.+)-(asc|des)-([\d.]+)deg", i)
         if g:
             fins.setdefault(g.group(1, 2), []).append((float(g.group(3)), i))
-    obs = []
-    for cle, l in sorted(fins.items()):
-        i, n0 = min(l)[1], len(obs)
+    def lire(l):
+        """Un satellite : (nom, dernier jour en ligne, mesures) ; une erreur n'arrête pas les autres."""
+        i, obs = min(l)[1], []
         try:
             ds = cm.open_dataset(dataset_id=i, minimum_longitude=7.5, maximum_longitude=12.8, minimum_latitude=32.3,
                                  maximum_latitude=38.4)
-            ds = ds.sel(time=slice(np.datetime64(debut), np.datetime64(fin))).load()
+            dernier = str(ds["time"].values.max())[:10]
+            ds = ds[["eastward_wind", "northward_wind", "measurement_time"]].sel(time=slice(np.datetime64(debut), np.datetime64(fin)))
+            if not ds.sizes["time"]:
+                return i, dernier, obs
+            ds = ds.load()
             u, v, tm = ds["eastward_wind"].values, ds["northward_wind"].values, ds["measurement_time"].values
             a, b = ds["latitude"].values, ds["longitude"].values
         except Exception as e:                          # noqa: BLE001
-            R.setdefault("non_lus", {})[i] = str(e)[:120]
-            continue
+            return i, "erreur : " + str(e)[:120], obs
         for p in range(len(la)):
             s = np.ix_(np.abs(a - la[p]) <= .07, np.abs(b - lo[p]) <= .07)
             for k in range(u.shape[0]):
@@ -69,8 +73,14 @@ def satellites(la, lo, debut, fin, R):
                     q = z[ok][0]
                     h = (q - np.datetime64("1990-01-01")) / np.timedelta64(1, "h") if z.dtype.kind == "M" else float(q) / 3600
                     obs.append((p, float(h), float(np.hypot(x[ok].mean(), y[ok].mean()))))
-        R.setdefault("mesures", {})[i] = len(obs) - n0
-    return np.array(obs).reshape(-1, 3)
+        return i, dernier, obs
+
+    tout = []
+    with cf.ThreadPoolExecutor(6) as ex:
+        for i, dernier, obs in ex.map(lire, [l for _, l in sorted(fins.items())]):
+            R.setdefault("satellites", {})[i] = {"dernier_jour_en_ligne": dernier, "mesures": len(obs)}
+            tout += obs
+    return np.array(tout).reshape(-1, 3)
 
 
 def mesurer():
@@ -82,7 +92,7 @@ def mesurer():
     z = next(iter(runs.values()))
     la, lo, D = z["la"], z["lo"], z["dist"]
     R = {"runs": len(runs), "fait_le": f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC"}
-    obs = satellites(la, lo, E0 + dt.timedelta(hours=min(runs)) - dt.timedelta(days=1), dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), R)
+    obs = satellites(la, lo, E0 + dt.timedelta(hours=min(runs)) - dt.timedelta(days=3), dt.datetime.now(dt.timezone.utc).replace(tzinfo=None), R)
     X = []
     for p, h, o in obs:
         t = [r for r in runs if 12 <= h - r <= 47]
@@ -91,7 +101,7 @@ def mesurer():
             i = list(runs[r]["heures"]).index(int(round(h - r)))
             c = runs[r]["c"][i, :, int(p)].astype(float)
             X.append((int(p), h, o * KT, c[0] * KT, c[3] * KT, max(c[1], c[2]) * KT))
-    R["comparaisons"] = len(X)
+    R["mesures_lues"], R["comparaisons"] = len(obs), len(X)
     if X:
         X = np.array(X)
         d, lat, lon, o = D[X[:, 0].astype(int)], la[X[:, 0].astype(int)], lo[X[:, 0].astype(int)], X[:, 2]
